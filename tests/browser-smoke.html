@@ -102,6 +102,33 @@ try {
   room.hass=fixed;
   check(volume.getAttribute('aria-disabled')==='true','Fixed-volume speaker disables slider');
   room.hass=hass;
+  // Synthetic pointers cannot use browser pointer capture; stub capture only.
+  const dragTrack = room.querySelector('.volume-track');
+  const dragThumb = room.querySelector('.volume-thumb');
+  dragThumb.setPointerCapture = () => {};
+  const bounds = dragTrack.getBoundingClientRect();
+  const x = bounds.left + bounds.width * .3;
+  const pointer = (target,type,clientX,id=1) => target.dispatchEvent(
+    new PointerEvent(type,{pointerId:id,clientX,button:0,bubbles:true}));
+  const beforeVolumeDrag = calls.length;
+  pointer(dragTrack,'pointerdown',bounds.left+bounds.width*.9);
+  pointer(dragTrack,'pointerup',bounds.left+bounds.width*.9);
+  check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='30','Volume track taps do not jump or send commands');
+  pointer(dragThumb,'pointerdown',x+4);
+  pointer(dragThumb,'pointerup',x+4);
+  check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='30','Volume thumb tap does not change level');
+  pointer(dragThumb,'pointerdown',x);
+  pointer(dragThumb,'pointermove',x+bounds.width*.2);
+  check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='50','Volume drag previews relative movement without sending commands');
+  pointer(dragThumb,'pointerup',x+bounds.width*.2);
+  check(calls.length===beforeVolumeDrag+1 && calls.at(-1)[2].volume_level===.5,'Volume drag commits once on release');
+  room.hass={...hass,states:{...hass.states,'media_player.example':{state:'idle',attributes:{volume_level:.5}}}};
+  pointer(dragThumb,'pointerdown',x);
+  pointer(dragThumb,'pointermove',x+bounds.width*.2);
+  pointer(dragThumb,'pointercancel',x+bounds.width*.2);
+  check(calls.length===beforeVolumeDrag+1 && dragTrack.getAttribute('aria-valuenow')==='50','Cancelled volume drag restores reported value');
+  check(getComputedStyle(unknown.querySelector('.volume-thumb')).opacity!=='0','Unknown volume has a visible draggable handle');
+  room.hass=hass;
   const onoff = {...hass,states:{...hass.states,'light.example':{state:'on',attributes:{friendly_name:'Example Room',supported_color_modes:['onoff']}}}};
   room.hass = onoff;
   check(room.querySelector('.brightness-track').getAttribute('aria-disabled') === 'true','On/off-only light disables dimming');

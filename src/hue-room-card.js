@@ -383,39 +383,36 @@ class HueRoomCard extends HTMLElement {
   _bindVolumeSlider() {
     if (!this._config.media_player) return;
     const { volumeTrack: track, volumeThumb: thumb } = this._els;
-    const move = event => {
-      const { left, width } = track.getBoundingClientRect();
-      if (width > 0) this._showVolume(((event.clientX - left) / width) * 100);
-    };
+    let gesture = null;
     thumb.addEventListener('pointerdown', event => {
-      if (track.getAttribute('aria-disabled') === 'true') return;
+      if (track.getAttribute('aria-disabled') === 'true' || event.button !== 0 || gesture) return;
       event.preventDefault();
       event.stopPropagation();
+      gesture = { id: event.pointerId, x: event.clientX, value: this._volumeLevel ?? 0, moved: false };
       this._volumeDragging = true;
       thumb.setPointerCapture(event.pointerId);
-      move(event);
     });
     thumb.addEventListener('pointermove', event => {
-      if (this._volumeDragging) move(event);
+      if (!this._volumeDragging || gesture?.id !== event.pointerId) return;
+      const delta = event.clientX - gesture.x;
+      if (!gesture.moved && Math.abs(delta) < 3) return;
+      const { width } = track.getBoundingClientRect();
+      if (width <= 0) return;
+      gesture.moved = true;
+      this._showVolume(gesture.value + delta / width * 100);
     });
-    const finish = event => {
-      if (!this._volumeDragging) return;
-      move(event);
+    const finish = (event, cancelled = false) => {
+      if (gesture?.id !== event.pointerId) return;
+      const commit = !cancelled && this._volumeDragging && gesture.moved &&
+        this._volumeLevel !== gesture.value;
+      gesture = null;
       this._volumeDragging = false;
-      this._commitVolume();
+      if (commit) this._commitVolume();
+      else this._updateVolume();
     };
-    thumb.addEventListener('pointerup', finish);
-    thumb.addEventListener('pointercancel', () => {
-      this._volumeDragging = false;
-      this._updateVolume();
-    });
-    track.addEventListener('pointerdown', event => {
-      if (track.getAttribute('aria-disabled') === 'true') return;
-      if (event.target === thumb) return;
-      event.stopPropagation();
-      move(event);
-      this._commitVolume();
-    });
+    thumb.addEventListener('pointerup', event => finish(event));
+    thumb.addEventListener('pointercancel', event => finish(event, true));
+    thumb.addEventListener('lostpointercapture', event => finish(event, true));
     track.addEventListener('keydown', event => {
       if (track.getAttribute('aria-disabled') === 'true') return;
       const changes = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 };
