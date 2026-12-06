@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hue Room Cards smoke test</title>
+<script type="module">
+import '../dist/hue-room-cards.js';
+const calls = [];
+const hass = {
+  states: {
+    'light.example': {state:'on',attributes:{friendly_name:'Example Room',brightness:128}},
+    'scene.example': {state:'2025-01-01T00:00:00Z',attributes:{name:'Evening',group_name:'Example Room'}},
+    'sensor.temperature': {state:'72',attributes:{device_class:'temperature',unit_of_measurement:'F'}},
+    'media_player.example': {state:'idle',attributes:{volume_level:.3}},
+    'sensor.palette': {state:'ok',attributes:{palettes:{'scene.example':['#123456','#abcdef']}}},
+  },
+  entities: {'light.example':{area_id:'room'},'sensor.temperature':{area_id:'room'}},
+  locale: {language:'en-US'},
+  callService: async (...args) => calls.push(args),
+};
+const checks = [];
+function check(condition, description) {
+  if (!condition) throw new Error(description);
+  checks.push(description);
+}
+function mount(tag, config) {
+  const element = document.createElement(tag);
+  element.setConfig(config);
+  element.hass = hass;
+  document.body.append(element);
+  return element;
+}
+try {
+  for (const [tag, key] of [['hue-room-card','entity'],['hue-scene-grid','room'],['hue-scene-card','entity']]) {
+    const Card = customElements.get(tag);
+    const form = Card.getConfigForm();
+    check(form.schema[0].name === key && form.schema[0].required, tag + ' native editor schema');
+    const defaults = Card.getStubConfig(hass, Object.keys(hass.states), []);
+    check(Boolean(hass.states[defaults[key]]), tag + ' working default configuration');
+    mount(tag, defaults);
+  }
+  const room = mount('hue-room-card', {
+    entity:'light.example',environment_mode:'auto',media_player:'media_player.example',
+    palette_entity:'sensor.palette',
+  });
+  check(room.querySelector('.name span').textContent === 'Example Room','Room label');
+  check(room.querySelector('.room-readings').textContent.includes('72.0 F'),'Environmental reading');
+  check(room.querySelector('.shortcuts button') !== null,'Scene shortcut');
+  check(!room.querySelector('.volume-row').hidden,'Volume row');
+  room.querySelector('.power').click();
+  check(calls.at(-1)[1] === 'turn_off','Power service');
+  const grid = mount('hue-scene-grid',{room:'light.example',palette_entity:'sensor.palette'});
+  const tile = grid.querySelector('hue-scene-card');
+  check(tile.querySelector('.scene-name span').textContent === 'Evening','Scene grid label');
+  tile.querySelector('ha-card').click();
+  await Promise.resolve();
+  check(calls.at(-1)[0] === 'scene','Scene service');
+  check(tile.querySelector('ha-card').getAttribute('aria-pressed') === 'true','Selection marker');
+  const neutral = mount('hue-room-card',{entity:'light.example',environment_mode:'off'});
+  check(neutral.querySelector('.room-readings').hidden,'Disabled readings');
+  check(neutral.querySelector('.shortcuts button') !== null,'No palette dependency');
+  window.loadCardHelpers = async () => ({createCardElement: () => document.createElement('ha-card')});
+  const scroll = mount('hue-light-scroll',{cards:[{type:'light',entity:'light.example'}]});
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(scroll.querySelector('[role=region]') !== null,'Light scroll renders');
+  const stale = {...hass, states:{...hass.states}};
+  delete stale.states['light.example'];
+  delete stale.states['sensor.temperature'];
+  delete stale.states['media_player.example'];
+  stale.states['scene.example'] = {...hass.states['scene.example'],state:'unavailable'};
+  const before = calls.length;
+  room.hass = stale;
+  tile.hass = stale;
+  check(room.querySelector('.power').disabled, 'Missing light disables power');
+  check(room.querySelector('.brightness-track').getAttribute('aria-disabled') === 'true','Missing light disables brightness');
+  check(room.querySelector('.volume-row').hidden,'Missing media player hides volume');
+  check(room.querySelector('.room-readings').hidden,'Missing sensor hides readings');
+  check(tile.querySelector('ha-card').getAttribute('aria-disabled') === 'true','Unavailable scene disables activation');
+  room.querySelector('.power').click();
+  room.querySelector('.brightness-track').dispatchEvent(new KeyboardEvent('keydown',{key:'End'}));
+  tile.querySelector('ha-card').click();
+  check(calls.length === before,'Unavailable controls do not send service calls');
+  room.hass = hass;
+  tile.hass = hass;
+  check(!room.querySelector('.power').disabled,'Power recovers on reconnect');
+  check(!room.querySelector('.room-readings').hidden,'Sensor recovers on reconnect');
+  const onoff = {...hass,states:{...hass.states,'light.example':{state:'on',attributes:{friendly_name:'Example Room',supported_color_modes:['onoff']}}}};
+  room.hass = onoff;
+  check(room.querySelector('.brightness-track').getAttribute('aria-disabled') === 'true','On/off-only light disables dimming');
+  room.hass = hass;
+  const hostile = mount('hue-room-card',{entity:'light.example',name:'<img src=x onerror=alert(1)>',path:'//example.invalid'});
+  check(!hostile.querySelector('img'),'Untrusted room label stays text');
+  const initial = location.href;
+  hostile.querySelector('.name').click();
+  check(location.href === initial,'External navigation rejected');
+  const unknownScene = {...hass,states:{...hass.states,'scene.example':{...hass.states['scene.example'],state:'unknown'}}};
+  tile.hass = unknownScene;
+  check(tile.querySelector('ha-card').getAttribute('aria-disabled') === 'false','Never-activated scene remains usable');
+  for (const width of [320,375,768,1024]) {
+    const wrap = document.createElement('div');
+    wrap.style.width = width + 'px';
+    document.body.append(wrap);
+    const card = document.createElement('hue-room-card');
+    card.setConfig({entity:'light.example',environment_mode:'auto',tablet_layout:width>=768});
+    card.hass=hass; wrap.append(card);
+    const bounds = card.querySelector('ha-card').getBoundingClientRect();
+    const powerBounds = card.querySelector('.power').getBoundingClientRect();
+    check(powerBounds.right <= bounds.right+1,'Power remains inside '+width+'px layout');
+    wrap.remove();
+  }
+  await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
+} catch(error) {
+  await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});
+}
+</script>
+<body></body>

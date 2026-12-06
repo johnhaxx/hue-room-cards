@@ -1,0 +1,53 @@
+const ENTITY_ID = /^[a-z_]+\.[a-z0-9_]+$/;
+
+export function requireEntity(id, domain) {
+  if (typeof id !== 'string' || !ENTITY_ID.test(id) || (domain && !id.startsWith(domain + '.'))) {
+    throw new Error('Expected a valid ' + (domain || 'Home Assistant') + ' entity ID');
+  }
+  return id;
+}
+
+function entityList(value, key, domain) {
+  if (!Array.isArray(value)) throw new Error(key + ' must be an array');
+  return [...new Set(value.map(id => requireEntity(id, domain)))];
+}
+
+export function normalizeConfig(config, kind) {
+  if (!config || typeof config !== 'object') throw new Error('Card configuration is required');
+  const result = { ...config };
+  // Native editors may return empty strings or null when an optional field is cleared.
+  for (const key of ['room', 'palette_entity', 'temperature_entity', 'humidity_entity',
+    'media_player', 'environment_mode', 'area', 'hue_group', 'dashboard', 'path',
+    'name', 'icon', 'color_from', 'color_to', 'scene_discovery', 'scene_colors']) {
+    if (result[key] == null || result[key] === '') delete result[key];
+  }
+  requireEntity(result[kind === 'grid' ? 'room' : 'entity'], kind === 'scene' ? 'scene' : 'light');
+  if (kind === 'scene' && result.room !== undefined) requireEntity(result.room, 'light');
+  if (result.palette_entity !== undefined) requireEntity(result.palette_entity);
+  if (result.scene_discovery !== undefined && !['auto', 'manual', 'off'].includes(result.scene_discovery)) throw new Error('Invalid scene_discovery');
+  if (result.scenes != null) result.scenes = entityList(result.scenes, 'scenes', 'scene');
+  else delete result.scenes;
+  result.scene_colors ??= 'auto';
+  if (!['auto', 'neutral'].includes(result.scene_colors)) throw new Error('Invalid scene_colors');
+  if (kind === 'room') {
+    result.environment_mode ??= result.detail ? 'auto' : 'off';
+    if (!['auto', 'manual', 'off'].includes(result.environment_mode)) throw new Error('Invalid environment_mode');
+    for (const kind of ['temperature', 'humidity']) {
+      if (result[kind + '_entity'] !== undefined) requireEntity(result[kind + '_entity'], 'sensor');
+    }
+    result.environment = entityList(result.environment ?? [], 'environment');
+    result.additional_power_entities = entityList(result.additional_power_entities ?? [], 'additional_power_entities', 'light');
+    if (result.media_player !== undefined) requireEntity(result.media_player, 'media_player');
+    result.shortcuts ??= 3;
+    if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
+      throw new Error('shortcuts must be an integer between 0 and 6');
+    }
+  }
+  if (kind === 'grid') {
+    result.columns ??= 3;
+    if (!Number.isInteger(result.columns) || result.columns < 1 || result.columns > 8) {
+      throw new Error('columns must be an integer between 1 and 8');
+    }
+  }
+  return result;
+}
