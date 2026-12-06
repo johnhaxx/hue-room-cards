@@ -1,34 +1,49 @@
-# Review notes
+# Independent review candidate
 
-Development snapshot; not a public release.
+Unpublished source snapshot. The candidate is not yet installed in the live dashboard.
 
-## Verification
+## Verification, December 6, 2026
 
-- Node unit tests: 27 passing.
-- Firefox DOM smoke test: 33 checks passing; simulated HA state and service calls.
-- npm audit: zero reported known vulnerabilities in the pinned dependency tree.
-- Scale benchmark: 30 rooms, 600 scenes, 4,000 additional entities, 100 measured state snapshots. Median 49.18 ms before indexing, 3.30 ms after. p95 57.52 ms before, 4.11 ms after. This is a logic benchmark, not a device rendering benchmark.
-- Screen-width layout checks: 320, 375, 768, 1024 CSS pixels in Firefox.
-- Missing device and scene recovery, unknown (never activated) scene support, text escaping, internal navigation checks.
+- 31 Node tests and 78 headless Firefox checks passed.
+- npm audit reported zero known dependency vulnerabilities.
+- Build: 61.6 KB, one JavaScript module, esbuild pinned in the lockfile.
+- Synthetic logic benchmark (30 rooms, 600 scenes, 4000 other entities, 100 snapshots):
+  median 3.19 ms, p95 4.08 ms. Not a rendering/device benchmark.
+- Earlier development builds were tested by the owner in the live dashboard.
+
+## Changes during review
+
+- Shared drag and CSS implementation for brightness/volume.
+- Drag cancellation, keyboard input, pending refresh timers, stale failed light commands.
+- Refresh room name and group associations from current HA state.
+- Guard asynchronous scene selection against reconfiguration.
+- Normal recall for non-dynamic scenes; optional companion required for explicit
+  static recall of dynamic scenes.
+- Reset light-scroll lifecycle state on reconfiguration.
 
 ## Reproduce
 
-npm ci
-npm run check
-npm run benchmark
-npm audit
+    npm ci
+    npm run check
+    npm run benchmark
+    npm audit
 
-## Independent review priorities
+## Review priorities / known limitations
 
-- HA state and registry snapshot identity assumptions, multi-bridge and renamed group matching.
-- Native editor compatibility and preserving unspecified/default values.
-- Optimistic control state, asynchronous service failures, repeated input, accessibility.
-- Theme contrast, responsiveness, touch behavior, CSS isolation and lifecycle.
-- Palette schema interoperability, malicious input, no unnecessary network access.
-- Review browser smoke fixtures for coverage gaps.
+- HA state/registry snapshot identity assumptions and duplicate group names.
+- Native tile compact styling depends on frontend shadow DOM structure; can be disabled.
+- Timers, overlapping service calls, scene-selection heuristics, unknown speaker
+  volume (last request is not a confirmed reading), reconfiguration and disconnection.
+- Real mobile touch gestures, keyboard and screen-reader access, theme contrast,
+  narrow layouts, actual HA visual editor save/reopen and clean installation.
+- Browser smoke tests simulate HA states and services; they are not live hardware tests.
+- The companion publishes a versioned attribute map; inspect compatibility and visibility
+  of its scene metadata for restricted HA users.
+- No household-specific configuration is required; examples use generic entities.
 
-## Outstanding validation
+## Publication gates
 
-Physical mobile/tablet performance, actual HA visual editor save/reopen, theme
-contrast and clean install/remove in an isolated HA instance. Do not infer
-compatibility with every HA version, browser or configuration from these tests.
+Choose a license and real repository owner; add support links, release workflow,
+sanitized screenshots, and validate with current Marketplace/HACS checks.
+The built module is included in the review archive, but a public repository must
+ship the matching release asset or tracked dist module. No public release yet.

@@ -40,6 +40,8 @@ test('non-dynamic scenes remain normally activatable',async()=>{
   const {hass,calls}=fixture('inactive',false);
   await recallScene(hass,id,'dynamic');
   assert.equal(calls.at(-1)[0],'scene');
+  await recallScene(hass,id,'static');
+  assert.equal(calls.at(-1)[0],'scene');
   assert.equal(normalizeConfig({entity:id},'scene').activation_mode,'follow');
   assert.throws(()=>normalizeConfig({entity:id,activation_mode:'bad'},'scene'));
 });

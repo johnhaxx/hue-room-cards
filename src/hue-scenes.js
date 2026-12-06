@@ -156,7 +156,7 @@ export function scenePlayback(states, sceneId) {
 /** Never alter a saved Hue scene's autoplay preference. */
 export function recallScene(hass, sceneId, mode = 'follow') {
   const info = scenePlayback(hass.states, sceneId);
-  if (mode === 'follow' || (!info.dynamic && mode === 'dynamic')) {
+  if (mode === 'follow' || !info.dynamic) {
     return hass.callService('scene', 'turn_on', { entity_id: sceneId });
   }
   if (info.companion && hass.services?.hue_scene_palette_companion?.recall_scene) {
@@ -165,6 +165,5 @@ export function recallScene(hass, sceneId, mode = 'follow') {
   if (mode === 'dynamic' && hass.services?.hue?.activate_scene) {
     return hass.callService('hue', 'activate_scene', { entity_id: sceneId, dynamic: true });
   }
-  if (!info.dynamic) return hass.callService('scene', 'turn_on', { entity_id: sceneId });
   return Promise.reject(new Error('Explicit playback mode requires the Hue Scene Palette companion'));
 }

@@ -32,6 +32,7 @@ class HueLightScroll extends HTMLElement {
     }
     this.config = { ...config, cards: [...config.cards] };
     this._scroll?.disconnect();
+    this._scroll = null;
     this._childrenCards = [];
     this.replaceChildren();
     const generation = this._generation = (this._generation ?? 0) + 1;

@@ -19,6 +19,7 @@
  * the UI immediately, then wait for Home Assistant to confirm (_pending).
  */
 import { ROOM_CARD_CSS } from './hue-room-styles.js';
+import { bindDragSlider } from './drag-slider.js';
 import { chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
 
 
@@ -74,6 +75,7 @@ class HueRoomCard extends HTMLElement {
       this._volumeRequest = null;
     }
     this._config = normalizeConfig(config, 'room');
+    this._clearPendingTimers();
     this._built = false; // rebuild from scratch with the new config
     this._render();
   }
@@ -81,6 +83,32 @@ class HueRoomCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._render();
+  }
+
+  connectedCallback() {
+    this._render();
+  }
+
+  disconnectedCallback() {
+    this._clearPendingTimers();
+    this._pending = null;
+    this._volumePending = null;
+    this._dragging = false;
+    this._volumeDragging = false;
+  }
+
+  _clearPendingTimers() {
+    clearTimeout(this._lightTimer);
+    clearTimeout(this._volumeTimer);
+  }
+
+  _scheduleRefresh(kind, request) {
+    const timer = kind === 'volume' ? '_volumeTimer' : '_lightTimer';
+    const field = kind === 'volume' ? '_volumePending' : '_pending';
+    clearTimeout(this[timer]);
+    this[timer] = setTimeout(() => {
+      if (this[field] === request && this.isConnected) this._render();
+    }, PENDING_TIMEOUT_MS + 10);
   }
 
   getCardSize() {
@@ -171,6 +199,9 @@ class HueRoomCard extends HTMLElement {
     const powerAvailable = [entity, ...this._config.additional_power_entities].some(id => available(states[id]));
     const modes = light?.attributes?.supported_color_modes;
     const dimmable = available(light) && !(Array.isArray(modes) && modes.length && modes.every(mode => mode === 'onoff' || mode === 'unknown'));
+    const roomName = this._config.name ?? this._lightName();
+    this._els.name.querySelector('span').textContent = roomName;
+    this._els.power.setAttribute('aria-label', roomName + ' power');
     this._els.power.disabled = !powerAvailable;
     setSliderEnabled(this._els.track, dimmable);
     if (!dimmable) this._dragging = false;
@@ -295,6 +326,7 @@ class HueRoomCard extends HTMLElement {
   _commitLevel() {
     if (this._els.track.getAttribute('aria-disabled') === 'true') return;
     this._pending = { kind: 'brightness', value: this._level, time: Date.now() };
+    this._scheduleRefresh('light', this._pending);
     this._callService('light', 'turn_on', {
       entity_id: this._config.entity,
       brightness_pct: this._level,
@@ -316,12 +348,15 @@ class HueRoomCard extends HTMLElement {
   }
 
   async _callService(domain, service, data) {
+    const request = this._pending;
     try {
       await this._hass.callService(domain, service, data);
     } catch (error) {
       console.error(`hue-room-card: ${domain}.${service} failed`, error);
-      this._pending = null; // the change did not happen, so show the real state again
-      this._render();
+      if (this._pending === request) {
+        this._pending = null;
+        this._render();
+      }
     }
   }
 
@@ -385,6 +420,7 @@ class HueRoomCard extends HTMLElement {
     const request = { value: this._volumeLevel, time: Date.now() };
     this._volumeRequest = request;
     this._volumePending = request;
+    this._scheduleRefresh('volume', request);
     try {
       await this._hass.callService('media_player', 'volume_set', {
         entity_id: entity,
@@ -403,43 +439,11 @@ class HueRoomCard extends HTMLElement {
   _bindVolumeSlider() {
     if (!this._config.media_player) return;
     const { volumeTrack: track, volumeThumb: thumb } = this._els;
-    let gesture = null;
-    thumb.addEventListener('pointerdown', event => {
-      if (track.getAttribute('aria-disabled') === 'true' || event.button !== 0 || gesture) return;
-      event.preventDefault();
-      event.stopPropagation();
-      gesture = { id: event.pointerId, x: event.clientX, value: this._volumeLevel ?? 0, moved: false };
-      this._volumeDragging = true;
-      thumb.setPointerCapture(event.pointerId);
-    });
-    thumb.addEventListener('pointermove', event => {
-      if (!this._volumeDragging || gesture?.id !== event.pointerId) return;
-      const delta = event.clientX - gesture.x;
-      if (!gesture.moved && Math.abs(delta) < 3) return;
-      const { width } = track.getBoundingClientRect();
-      if (width <= 0) return;
-      gesture.moved = true;
-      this._showVolume(gesture.value + delta / width * 100);
-    });
-    const finish = (event, cancelled = false) => {
-      if (gesture?.id !== event.pointerId) return;
-      const commit = !cancelled && this._volumeDragging && gesture.moved &&
-        this._volumeLevel !== gesture.value;
-      gesture = null;
-      this._volumeDragging = false;
-      if (commit) this._commitVolume();
-      else this._updateVolume();
-    };
-    thumb.addEventListener('pointerup', event => finish(event));
-    thumb.addEventListener('pointercancel', event => finish(event, true));
-    thumb.addEventListener('lostpointercapture', event => finish(event, true));
-    track.addEventListener('keydown', event => {
-      if (track.getAttribute('aria-disabled') === 'true') return;
-      const changes = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 };
-      if (!(event.key in changes) && !['Home', 'End'].includes(event.key)) return;
-      event.preventDefault();
-      this._showVolume(event.key === 'Home' ? 0 : event.key === 'End' ? 100 : (this._volumeLevel ?? 0) + changes[event.key]);
-      this._commitVolume();
+    bindDragSlider({
+      track, thumb, getValue: () => this._volumeLevel ?? 0,
+      preview: value => this._showVolume(value), commit: () => this._commitVolume(),
+      reset: () => this._updateVolume(), setDragging: value => { this._volumeDragging = value; },
+      isDragging: () => this._volumeDragging, step: KEYBOARD_STEP,
     });
   }
 
@@ -478,6 +482,7 @@ class HueRoomCard extends HTMLElement {
       power.dataset.on = String(on);
       power.setAttribute('aria-pressed', String(on));
       this._pending = { kind: 'power', on, time: Date.now() };
+      this._scheduleRefresh('light', this._pending);
       const extras = this._config.additional_power_entities || [];
       const targets = [...new Set([this._config.entity, ...extras])]
         .filter(id => available(this._hass.states[id]));
@@ -490,46 +495,14 @@ class HueRoomCard extends HTMLElement {
   _bindSlider() {
     const { track, thumb } = this._els;
 
-    thumb.addEventListener('pointerdown', event => {
-      if (track.getAttribute('aria-disabled') === 'true') return;
-      event.preventDefault();
-      event.stopPropagation(); // do not let the dashboard treat the drag as a swipe
-      this._dragging = true;
-      thumb.setPointerCapture(event.pointerId); // keep receiving moves outside the thumb
-    });
-    thumb.addEventListener('pointermove', event => {
-      if (!this._dragging) return;
-      const { left, width } = track.getBoundingClientRect();
-      if (width > 0) this._showLevel(((event.clientX - left) / width) * 100);
-    });
-    const endDrag = () => {
-      if (!this._dragging) return;
-      this._dragging = false;
-      this._commitLevel();
-    };
-    thumb.addEventListener('pointerup', endDrag);
-    thumb.addEventListener('pointercancel', () => {
-      this._dragging = false;
-      this._update();
-    });
-
-    const keyTargets = {
-      ArrowRight: level => level + KEYBOARD_STEP,
-      ArrowUp: level => level + KEYBOARD_STEP,
-      ArrowDown: level => level - KEYBOARD_STEP,
-      ArrowLeft: level => level - KEYBOARD_STEP,
-      Home: () => 1,
-      End: () => 100,
-    };
-    track.addEventListener('keydown', event => {
-      if (track.getAttribute('aria-disabled') === 'true') return;
-      const target = keyTargets[event.key];
-      if (!target) return;
-      event.preventDefault();
-      this._showLevel(target(this._level));
-      this._commitLevel();
+    bindDragSlider({
+      track, thumb, min: 1, getValue: () => this._level ?? 1,
+      preview: value => this._showLevel(value), commit: () => this._commitLevel(),
+      reset: () => this._update(), setDragging: value => { this._dragging = value; },
+      isDragging: () => this._dragging, step: KEYBOARD_STEP,
     });
   }
+
 }
 
 if (!customElements.get('hue-room-card')) customElements.define('hue-room-card', HueRoomCard);

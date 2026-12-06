@@ -10,7 +10,7 @@
  *   - .hue-room--tablet is the compact layout (config: tablet_layout: true).
  *     Its rules come last and rely on source order, so keep them at the bottom.
  *
- * The pixel values are carried over unchanged from the original card.
+ * Slider track, fill and thumb rules are shared by both controls.
  */
 export const ROOM_CARD_CSS = `
 .hue-room {
@@ -91,64 +91,16 @@ export const ROOM_CARD_CSS = `
 }
 
 /* Brightness slider */
-.hue-room .brightness-track {
-  --pct: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 28px;
-  margin-top: 12px;
-  touch-action: pan-y;
-}
-.hue-room .brightness-track::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 7px;
-  border-radius: 8px;
-  background: #9996;
-}
-.hue-room .brightness-fill {
-  position: absolute;
-  left: 0;
-  width: calc(var(--pct) * 1%);
-  height: 7px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, #ffffff90, #ffffffdd);
-}
-.hue-room .brightness-thumb {
-  position: absolute;
-  left: calc(var(--pct) * 1% - 12px);
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: white;
-  box-shadow: 0 2px 6px #0005;
-  touch-action: none;
-  cursor: grab;
-}
-
-/* Speaker volume: shares the brightness slider's track, fill and thumb styling. */
-.hue-room .volume-row { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
-.hue-room .volume-row[hidden] { display: none; }
-.hue-room .volume-track[data-unknown="true"] .volume-fill { opacity: 0; }
-.hue-room .volume-track[data-unknown="true"] .volume-thumb {
-  box-sizing: border-box;
-  background: transparent;
-  border: 2px dashed #ffffff90;
-}
-.hue-room .volume-row ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; opacity: .85; }
+.hue-room .brightness-track,
 .hue-room .volume-track {
   --pct: 0;
   position: relative;
   display: flex;
-  flex: 1;
-  min-width: 0;
   align-items: center;
   height: 28px;
   touch-action: pan-y;
 }
+.hue-room .brightness-track::before,
 .hue-room .volume-track::before {
   content: '';
   position: absolute;
@@ -158,6 +110,7 @@ export const ROOM_CARD_CSS = `
   border-radius: 8px;
   background: #9996;
 }
+.hue-room .brightness-fill,
 .hue-room .volume-fill {
   position: absolute;
   left: 0;
@@ -166,6 +119,7 @@ export const ROOM_CARD_CSS = `
   border-radius: 8px;
   background: linear-gradient(90deg, #ffffff90, #ffffffdd);
 }
+.hue-room .brightness-thumb,
 .hue-room .volume-thumb {
   position: absolute;
   left: calc(var(--pct) * 1% - 12px);
@@ -177,6 +131,20 @@ export const ROOM_CARD_CSS = `
   touch-action: none;
   cursor: grab;
 }
+
+.hue-room .brightness-track { --pct: 1; margin-top: 12px; }
+
+/* Speaker volume: shares the brightness slider's track, fill and thumb styling. */
+.hue-room .volume-row { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
+.hue-room .volume-row[hidden] { display: none; }
+.hue-room .volume-track[data-unknown="true"] .volume-fill { opacity: 0; }
+.hue-room .volume-track[data-unknown="true"] .volume-thumb {
+  box-sizing: border-box;
+  background: transparent;
+  border: 2px dashed #ffffff90;
+}
+.hue-room .volume-row ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; opacity: .85; }
+.hue-room .volume-track { flex: 1; min-width: 0; }
 .hue-room--tablet .volume-row { margin-top: 3px; }
 .hue-room--tablet .volume-track { height: 20px; }
 .hue-room--tablet .volume-row ha-icon { --mdc-icon-size: 16px; flex-basis: 16px; }

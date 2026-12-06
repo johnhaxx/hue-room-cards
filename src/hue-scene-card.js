@@ -15,11 +15,8 @@
  *   roomName  set by the grid; only used to shorten labels of scenes that have
  *             no name attribute
  *
- * The check mark: tapping a tile marks it as the room's selected scene. Home
- * Assistant does not report which Hue scene is active, so the mark is kept
- * here, in this browser, and is cleared as soon as the room's light changes
- * some other way. It does not survive a page reload, and scenes started
- * elsewhere (room card shortcuts, the Hue app) are not marked.
+ * Active scene status comes from the optional companion when available.
+ * Otherwise the check mark is a browser-local selection heuristic.
  */
 import { createScrollGrid } from './scroll-grid.js';
 import { normalizeConfig } from './config.js';
@@ -99,7 +96,7 @@ class HueSceneCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     if (!this._config) return;
-    this._roomId ??= roomLightForScene(hass.states, this._config.entity, hass.entities, hass.devices);
+    this._roomId = this._config.room ?? roomLightForScene(hass.states, this._config.entity, hass.entities, hass.devices);
     this._clearSelectionIfLightChanged();
     this._update();
   }
@@ -227,10 +224,12 @@ class HueSceneCard extends HTMLElement {
 
   async _activate(mode = this._config.activation_mode) {
     if (!this._hass || this._els.card.getAttribute('aria-disabled') === 'true') return;
-    const { entity } = this._config;
+    const config = this._config;
+    const { entity } = config;
+    const roomId = this._roomId;
     try {
       await recallScene(this._hass, entity, mode);
-      if (this._roomId) setSelection(this._roomId, entity);
+      if (this._config === config && roomId) setSelection(roomId, entity);
     } catch (error) {
       console.error('hue-scene-card: could not activate scene', error);
     }

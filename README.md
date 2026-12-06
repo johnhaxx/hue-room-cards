@@ -1,7 +1,7 @@
 # Hue Room Cards
 
 A set of dashboard cards for Home Assistant, designed around Hue rooms and scenes.
-Development preview; not yet published or validated in a live Home Assistant dashboard.
+Unpublished development preview. Earlier builds were tested in a live HA dashboard with a Hue Bridge Pro; this review candidate has automated verification only.
 
 ## Development
 
@@ -75,8 +75,7 @@ cannot be distinguished by available metadata, configure scene IDs explicitly.
     room: light.example_room
 
 The room is optional; use it if automatic association is ambiguous.
-Optional color_from and color_to fields override the scene gradient when both are valid six-digit hex colors. The selection
-marker is a local browser interaction indicator, not an authoritative active scene.
+Optional color_from and color_to fields override the scene gradient when both are valid six-digit hex colors. With the companion, the selection marker uses bridge-reported scene status. Without it, the marker is a local browser interaction heuristic.
 
 ## Scene colors
 
@@ -109,9 +108,7 @@ This container can wrap ordinary Lovelace card configurations.
 ## Status
 
 The core modules have unit tests and a headless Firefox test using simulated Home
-Assistant states and service calls. The visual editor schemas and default configurations are tested; interactive
-editing in a live dashboard still needs verification. License selection and
-marketplace packaging are separate next steps.
+Assistant states and service calls. The visual editor schemas and default configurations are tested; interactive editing was verified with an earlier development build. A clean installation and cross-browser/device compatibility still need verification. License selection and Marketplace packaging remain release gates.
 
 ## Scene playback
 
