@@ -68,7 +68,11 @@ class HueRoomCard extends HTMLElement {
 
   setConfig(config) {
     if (!config?.entity) throw new Error('hue-room-card: "entity" is required');
-    if (this._config?.media_player !== config.media_player) this._lastReportedVolume = undefined;
+    if (this._config?.media_player !== config.media_player) {
+      this._lastReportedVolume = undefined;
+      this._lastRequestedVolume = undefined;
+      this._volumeRequest = null;
+    }
     this._config = normalizeConfig(config, 'room');
     this._built = false; // rebuild from scratch with the new config
     this._render();
@@ -316,7 +320,6 @@ class HueRoomCard extends HTMLElement {
       await this._hass.callService(domain, service, data);
     } catch (error) {
       console.error(`hue-room-card: ${domain}.${service} failed`, error);
-      this._volumePending = null;
       this._pending = null; // the change did not happen, so show the real state again
       this._render();
     }
@@ -351,12 +354,17 @@ class HueRoomCard extends HTMLElement {
       if (!confirmed && !expired) return;
       this._volumePending = null;
     }
-    const display = reported ?? this._lastReportedVolume;
+    // A successful service call is not a measured volume. Keep the last
+    // requested setting only while the speaker provides no actual reading.
+    if (reported !== undefined && available(player)) this._lastRequestedVolume = undefined;
+    const requested = this._lastRequestedVolume;
+    const display = reported ?? requested ?? this._lastReportedVolume;
     this._showVolume(display ?? 0);
     volumeTrack.dataset.unknown = String(display === undefined);
     const status = !available(player) ? 'Speaker unavailable'
       : !supportsVolume ? 'Volume control unavailable'
-      : reported === undefined ? (display === undefined ? 'Volume not reported' : 'Last reported volume: ' + display + '%')
+      : reported === undefined ? (requested !== undefined ? 'Last requested volume: ' + requested + '% (not reported by speaker)'
+        : display === undefined ? 'Volume not reported' : 'Last reported volume: ' + display + '%')
       : display + '%';
     volumeTrack.setAttribute('aria-valuetext', status);
     volumeTrack.title = status;
@@ -371,13 +379,25 @@ class HueRoomCard extends HTMLElement {
     track.dataset.unknown = 'false';
   }
 
-  _commitVolume() {
+  async _commitVolume() {
     if (this._els.volumeTrack.getAttribute('aria-disabled') === 'true') return;
-    this._volumePending = { value: this._volumeLevel, time: Date.now() };
-    this._callService('media_player', 'volume_set', {
-      entity_id: this._config.media_player,
-      volume_level: this._volumeLevel / 100,
-    });
+    const entity = this._config.media_player;
+    const request = { value: this._volumeLevel, time: Date.now() };
+    this._volumeRequest = request;
+    this._volumePending = request;
+    try {
+      await this._hass.callService('media_player', 'volume_set', {
+        entity_id: entity,
+        volume_level: request.value / 100,
+      });
+      if (this._volumeRequest !== request || this._config.media_player !== entity) return;
+      this._lastRequestedVolume = request.value;
+    } catch (error) {
+      if (this._volumeRequest !== request || this._config.media_player !== entity) return;
+      console.error('hue-room-card: media_player.volume_set failed', error);
+      if (this._volumePending === request) this._volumePending = null;
+    }
+    this._updateVolume();
   }
 
   _bindVolumeSlider() {
