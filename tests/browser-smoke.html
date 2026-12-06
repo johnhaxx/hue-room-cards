@@ -106,6 +106,28 @@ try {
     check(powerBounds.right <= bounds.right+1,'Power remains inside '+width+'px layout');
     wrap.remove();
   }
+  const scrollHost = document.createElement('div');
+  scrollHost.style.cssText = 'width:360px;position:fixed;top:20px;left:20px;z-index:9999';
+  document.body.append(scrollHost);
+  const overflow = document.createElement('hue-light-scroll');
+  window.loadCardHelpers = async () => ({createCardElement: () => { const tile = document.createElement('ha-card'); tile.style.cssText = 'display:block;height:100px;position:relative;z-index:10'; return tile; }});
+  overflow.setConfig({cards:Array.from({length:8},()=>({type:'light',entity:'light.example'}))});
+  overflow.hass = hass;
+  scrollHost.append(overflow);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const scroller = overflow.querySelector('[role=region]');
+  const nextArrow = overflow.querySelector('[aria-label="More lights"]');
+  const prevArrow = overflow.querySelector('[aria-label="Previous lights"]');
+  check(scroller.scrollWidth > scroller.clientWidth,'Eight light tiles overflow horizontally');
+  check(!nextArrow.hidden && prevArrow.hidden,'Light scroll forward indicator visible initially');
+  scrollHost.scrollIntoView({block:'center'});
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  const rect = nextArrow.getBoundingClientRect();
+  check(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)===nextArrow,'Light scroll arrow appears above child cards');
+  scroller.scrollLeft = scroller.scrollWidth;
+  scroller.dispatchEvent(new Event('scroll'));
+  check(nextArrow.hidden && !prevArrow.hidden,'Light scroll indicator reverses at end');
+  scrollHost.remove();
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});

@@ -20,13 +20,15 @@ class HueLightScroll extends HTMLElement {
   async _build(generation) {
     const helpers = await window.loadCardHelpers();
     if (generation !== this._generation) return;
-    const wrap = document.createElement('ha-card');
-    wrap.style.cssText = 'position:relative;background:transparent;border:0;box-shadow:none;overflow:hidden';
+    const wrap = document.createElement('div');
+    wrap.style.cssText = 'position:relative;isolation:isolate;width:100%;min-width:0;overflow:hidden';
     const grid = document.createElement('div');
     grid.style.cssText = [
+      'position:relative', 'z-index:0', 'width:100%', 'min-width:0', 'box-sizing:border-box',
       'display:grid', 'grid-template-rows:repeat(2,auto)', 'grid-auto-flow:column',
       'grid-auto-columns:calc((100% - 12px)/2)', 'gap:8px', 'overflow-x:auto',
       'padding:2px 2px 8px', 'scrollbar-width:thin', 'scroll-snap-type:x proximity',
+      'overscroll-behavior-x:contain',
     ].join(';');
     grid.setAttribute('role', 'region');
     grid.setAttribute('aria-label', 'Individual lights');
@@ -34,6 +36,7 @@ class HueLightScroll extends HTMLElement {
     this._childrenCards = this.config.cards.map(config => helpers.createCardElement(config));
     for (const card of this._childrenCards) {
       card.style.scrollSnapAlign = 'start';
+      card.style.minWidth = '0';
       if (this._hass) card.hass = this._hass;
       grid.append(card);
     }
@@ -42,7 +45,7 @@ class HueLightScroll extends HTMLElement {
     const next = this._scrollButton(grid, 1);
     const update = () => {
       const max = grid.scrollWidth - grid.clientWidth;
-      previous.hidden = grid.scrollLeft < 3;
+      previous.hidden = max < 3 || grid.scrollLeft < 3;
       next.hidden = max < 3 || grid.scrollLeft >= max - 3;
     };
     grid.addEventListener('scroll', update, { passive: true });
@@ -58,12 +61,15 @@ class HueLightScroll extends HTMLElement {
     const button = document.createElement('button');
     const forward = direction > 0;
     button.type = 'button';
+    button.hidden = true;
     button.setAttribute('aria-label', forward ? 'More lights' : 'Previous lights');
     button.textContent = forward ? '\u203a' : '\u2039';
     button.style.cssText = [
-      'position:absolute', forward ? 'right:0' : 'left:0', 'top:0', 'bottom:0',
-      'width:44px', 'border:0', 'color:white', 'font-size:30px', 'z-index:2',
-      'cursor:pointer', 'background:linear-gradient(' + (forward ? '270' : '90') + 'deg,#151518d9,transparent)',
+      'position:absolute', forward ? 'right:4px' : 'left:4px', 'top:50%',
+      'transform:translateY(-50%)', 'width:32px', 'height:40px', 'padding:0',
+      'border:1px solid #ffffff40', 'border-radius:18px', 'color:white',
+      'font-size:30px', 'line-height:1', 'z-index:2', 'cursor:pointer',
+      'background:#17171de6', 'box-shadow:0 1px 6px #0008',
     ].join(';');
     button.onclick = () => grid.scrollBy({ left: direction * grid.clientWidth * .8, behavior: 'smooth' });
     return button;
@@ -74,9 +80,13 @@ class HueLightScroll extends HTMLElement {
     if (!this.isConnected || !this._grid || !globalThis.ResizeObserver) return;
     this._observer = new ResizeObserver(this._updateHints);
     this._observer.observe(this._grid);
+    for (const card of this._childrenCards) this._observer.observe(card);
   }
 
-  connectedCallback() { this._observe(); }
+  connectedCallback() {
+    this._observe();
+    if (this._updateHints) requestAnimationFrame(this._updateHints);
+  }
   disconnectedCallback() { this._observer?.disconnect(); }
 
   set hass(hass) {
