@@ -21,6 +21,7 @@
  * some other way. It does not survive a page reload, and scenes started
  * elsewhere (room card shortcuts, the Hue app) are not marked.
  */
+import { createScrollGrid } from './scroll-grid.js';
 import { normalizeConfig } from './config.js';
 import { cardConfigForm, stubConfig } from './card-editor.js';
 import { roomLightForScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
@@ -209,45 +210,12 @@ class HueSceneGrid extends HTMLElement {
     this._config = normalizeConfig(config, 'grid');
     this._columns = this._config.columns;
 
-    // Two fixed rows; additional scene columns scroll horizontally.
-    // Use the configured column count to preserve the familiar tile width.
-    const gap = 12;
-    const tileWidth = `calc((100% - ${gap * (this._columns - 1)}px) / ${this._columns})`;
-    this.innerHTML = `
-      <div class="scene-scroll-wrap" style="position:relative"><div class="hue-scene-scroll" role="region" aria-label="Room scenes" tabindex="0" style="
-        overflow-x:auto;
-        overflow-y:hidden;
-        overscroll-behavior-x:contain;
-        -webkit-overflow-scrolling:touch;
-        scrollbar-width:thin;
-        scroll-snap-type:x proximity;
-        width:100%;
-      ">
-        <div class="hue-scene-scroll-grid" style="
-          display:grid;
-          grid-auto-flow:column;
-          grid-template-rows:repeat(2,100px);
-          grid-auto-columns:${tileWidth};
-          gap:${gap}px;
-          width:100%;
-        "></div>
-      </div>
-      <button class="scene-next" aria-label="More scenes" style="position:absolute;right:0;top:0;bottom:0;width:44px;border:0;color:white;background:linear-gradient(270deg,#151518d9,transparent);font-size:30px;">&#8250;</button>
-      <button class="scene-prev" aria-label="Previous scenes" style="position:absolute;left:0;top:0;bottom:0;width:44px;border:0;color:white;background:linear-gradient(90deg,#151518d9,transparent);font-size:30px;">&#8249;</button></div>`;
-
-    const scroller = this.querySelector('.hue-scene-scroll');
-    const next = this.querySelector('.scene-next');
-    const prev = this.querySelector('.scene-prev');
-    const update = () => {
-      const max = scroller.scrollWidth - scroller.clientWidth;
-      prev.hidden = scroller.scrollLeft < 3;
-      next.hidden = max < 3 || scroller.scrollLeft >= max - 3;
-    };
-    scroller.addEventListener('scroll', update, {passive:true});
-    next.onclick = () => scroller.scrollBy({left:scroller.clientWidth * .8,behavior:'smooth'});
-    prev.onclick = () => scroller.scrollBy({left:-scroller.clientWidth * .8,behavior:'smooth'});
-    this._updateHints = update;
-    this._grid = this.querySelector(".hue-scene-scroll-grid");
+    this._scroll?.disconnect();
+    this._scroll = createScrollGrid({
+      label: 'Room scenes', itemLabel: 'scenes', columns: this._columns, gap: 12, rowSize: '100px',
+    });
+    this.replaceChildren(this._scroll.wrap);
+    this._grid = this._scroll.grid;
     this._tiles = [];
     this._sceneIds = null; // forces the tiles to be recreated
     this._render();
@@ -258,7 +226,8 @@ class HueSceneGrid extends HTMLElement {
     this._render();
   }
 
-  connectedCallback() { if (this._updateHints) requestAnimationFrame(this._updateHints); }
+  connectedCallback() { this._scroll?.observe(); }
+  disconnectedCallback() { this._scroll?.disconnect(); }
 
   getCardSize() {
     return 4; // Two scene rows regardless of scene count.
@@ -283,10 +252,12 @@ class HueSceneGrid extends HTMLElement {
       this._tiles = sceneIds.map(entity => {
         const tile = document.createElement('hue-scene-card');
         tile.setConfig({ ...this._config, entity, room, roomName });
+        tile.style.scrollSnapAlign = 'start';
+        tile.style.minWidth = '0';
         return tile;
       });
       this._grid.replaceChildren(...this._tiles);
-      requestAnimationFrame(this._updateHints);
+      if (this.isConnected) this._scroll.observe();
     }
     for (const tile of this._tiles) tile.hass = this._hass;
   }

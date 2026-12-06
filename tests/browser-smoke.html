@@ -127,6 +127,31 @@ try {
   scroller.scrollLeft = scroller.scrollWidth;
   scroller.dispatchEvent(new Event('scroll'));
   check(nextArrow.hidden && !prevArrow.hidden,'Light scroll indicator reverses at end');
+  const sceneOverflow = document.createElement('hue-scene-grid');
+  const sceneStates = {...hass.states};
+  for (let n=0;n<8;n++) sceneStates['scene.extra_'+n] = {
+    state:'unknown',attributes:{friendly_name:'Scene '+n,group_name:'Example Room'},
+  };
+  sceneOverflow.setConfig({room:'light.example'});
+  sceneOverflow.hass = {...hass,states:sceneStates};
+  scrollHost.append(sceneOverflow);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const sceneScroller = sceneOverflow.querySelector('[role=region]');
+  const sceneNext = sceneOverflow.querySelector('[aria-label="More scenes"]');
+  const scenePrev = sceneOverflow.querySelector('[aria-label="Previous scenes"]');
+  check(sceneNext.style.cssText === nextArrow.style.cssText,'Both grids use identical arrow appearance');
+  check(sceneScroller.style.cssText === scroller.style.cssText,'Both grids share swipe and scrollbar styling');
+  check(!sceneNext.hidden && scenePrev.hidden,'Scene overflow uses same initial indicators');
+  let delta;
+  scroller.scrollBy = options => { delta = options.left; };
+  nextArrow.click();
+  const lightDelta = delta/scroller.clientWidth;
+  sceneScroller.scrollBy = options => { delta = options.left; };
+  sceneNext.click();
+  check(lightDelta===delta/sceneScroller.clientWidth && lightDelta===.8,'Both arrows scroll by the same fraction');
+  sceneScroller.scrollLeft = sceneScroller.scrollWidth;
+  sceneScroller.dispatchEvent(new Event('scroll'));
+  check(sceneNext.hidden && !scenePrev.hidden,'Scene overflow reverses indicators at end');
   scrollHost.remove();
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
