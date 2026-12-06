@@ -146,11 +146,11 @@ export function scenePlayback(states, sceneId) {
     if (value && typeof value.dynamic === 'boolean') {
       return { dynamic: value.dynamic, autoDynamic: value.auto_dynamic === true,
         active: ['inactive', 'static', 'dynamic_palette'].includes(value.active) ? value.active : 'unknown',
-        companion: true };
+        companion: true, effects: Array.isArray(value.effects) ? value.effects.filter(effect => typeof effect === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(effect) && !['unknown','no_effect'].includes(effect)) : [] };
     }
   }
   return { dynamic: states?.[sceneId]?.attributes?.is_dynamic === true,
-    active: 'unknown', companion: false };
+    active: 'unknown', companion: false, effects: [] };
 }
 
 /** Never alter a saved Hue scene's autoplay preference. */

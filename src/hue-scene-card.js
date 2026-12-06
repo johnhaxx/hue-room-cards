@@ -48,6 +48,11 @@ function snapshotOf(light) {
   return JSON.stringify([light.state, brightness, rgb_color ?? hs_color, color_temp_kelvin]);
 }
 
+const EFFECT_ICONS = {
+  candle: 'mdi:fire', fire: 'mdi:fire', underwater: 'mdi:waves',
+  sunbeam: 'mdi:white-balance-sunny', cosmos: 'mdi:star-four-points',
+};
+
 const SCENE_HEIGHT = 70;
 
 const TILE_HTML = `
@@ -138,10 +143,23 @@ class HueSceneCard extends HTMLElement {
       this._activate(active === 'dynamic_palette' ? 'static' : 'dynamic');
     };
     this.append(playback);
+    const effectBadge = document.createElement('span');
+    effectBadge.className = 'scene-effect';
+    effectBadge.hidden = true;
+    effectBadge.style.cssText = [
+      'position:absolute','top:4px','right:4px','width:28px','height:28px',
+      'border-radius:50%','background:#00000033','color:#ffffffdd',
+      'text-align:center','line-height:28px','pointer-events:none','z-index:1',
+    ].join(';');
+    const effectIcon = document.createElement('ha-icon');
+    effectIcon.style.setProperty('--mdc-icon-size', '16px');
+    effectBadge.append(effectIcon);
+    effectBadge.setAttribute('aria-hidden', 'true');
+    this.append(effectBadge);
     this._els = {
       card: this.querySelector('ha-card'),
       label: this.querySelector('.scene-name span'),
-      check: this.querySelector('.scene-name ha-icon'), playback, playbackIcon,
+      check: this.querySelector('.scene-name ha-icon'), playback, playbackIcon, effectBadge, effectIcon,
     };
     this._drawn = null;
 
@@ -172,16 +190,22 @@ class HueSceneCard extends HTMLElement {
     const companionService = info.companion && Boolean(this._hass?.services?.hue_scene_palette_companion?.recall_scene);
     const canPlay = companionService || Boolean(this._hass?.services?.hue?.activate_scene);
     const showPlayback = this._config.show_playback !== false && info.dynamic;
+    const effects = !info.dynamic ? info.effects : [];
+    const effectLabel = effects.length ? 'Special effect: ' + effects.map(effect =>
+      effect.replace(/_/g, ' ')).join(', ') : '';
+    const effectIconName = effects.length === 1 && Object.hasOwn(EFFECT_ICONS, effects[0])
+      ? EFFECT_ICONS[effects[0]] : 'mdi:creation';
     const playbackEnabled = usable && (playing ? companionService : canPlay);
     const playbackLabel = playing ? 'Stop animation (recall static scene)' : 'Start dynamic scene';
 
-    const drawn = JSON.stringify([label, from, to, selected, usable, showPlayback, playbackEnabled, playing]);
+    const drawn = JSON.stringify([label, from, to, selected, usable, showPlayback, playbackEnabled, playing, effects]);
     if (drawn === this._drawn) return;
     this._drawn = drawn;
 
-    const { card, check, playback, playbackIcon } = this._els;
+    const { card, check, playback, playbackIcon, effectBadge, effectIcon } = this._els;
     this._els.label.textContent = label;
-    card.setAttribute('aria-label', label);
+    card.setAttribute('aria-label', effectLabel ? label + ', ' + effectLabel : label);
+    card.title = effectLabel;
     card.setAttribute('aria-pressed', String(selected));
     card.setAttribute('aria-disabled', String(!usable));
     card.tabIndex = usable ? 0 : -1;
@@ -190,6 +214,8 @@ class HueSceneCard extends HTMLElement {
     card.style.borderColor = selected ? from : 'transparent';
     card.style.boxShadow = selected ? `0 0 0 1px ${from},0 0 14px ${from}55` : 'none';
     check.style.display = selected ? 'inline-flex' : 'none';
+    effectBadge.hidden = !effects.length;
+    effectIcon.setAttribute('icon', effectIconName);
     playback.hidden = !showPlayback;
     playback.disabled = !playbackEnabled;
     playback.title = playbackEnabled ? playbackLabel : 'Dynamic scene (playback control unavailable)';

@@ -268,6 +268,21 @@ try {
   check(getComputedStyle(nested[0].shadowRoot.querySelector('hui-card-features')).paddingBottom==='6px','Compact light reduces bottom padding');
   check(!nested[1].shadowRoot.querySelector('[data-hue-compact-light]'),'Non-light nested tiles unchanged');
   check(!standard.querySelector('hui-tile-card').shadowRoot.querySelector('[data-hue-compact-light]'),'Compact styling can be disabled');
+  const effectState = dynamicState('static');
+  const effectInfo = effectState.states['sensor.companion'].attributes.scene_playback['scene.example'];
+  effectInfo.dynamic = false;
+  effectInfo.effects = ['candle'];
+  tile.hass=effectState;
+  const badge=tile.querySelector('.scene-effect');
+  check(!badge.hidden && badge.querySelector('ha-icon').getAttribute('icon')==='mdi:fire','Candle effect has passive flame indicator');
+  check(tile.querySelector('.scene-playback').hidden && badge.tagName==='SPAN' && getComputedStyle(badge).pointerEvents==='none','Effect badge is not an interactive control');
+  check(tile.querySelector('ha-card').getAttribute('aria-label').includes('Special effect: candle'),'Effect type is accessible');
+  const both=dynamicState('dynamic_palette');
+  both.states['sensor.companion'].attributes.scene_playback['scene.example'].effects=['candle'];
+  tile.hass=both;
+  check(badge.hidden && !tile.querySelector('.scene-playback').hidden,'Dynamic playback takes priority over effect badge');
+  tile.hass=hass;
+  check(badge.hidden,'Ordinary scenes have no effect indicator');
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});

@@ -131,3 +131,7 @@ single bottom brightness feature. Set `compact_lights: false` to retain native
 spacing. Other nested card types and feature arrangements are unchanged. The
 optional style targets the native tile's shadow structure and falls back to the
 ordinary tile when unsupported by a Home Assistant frontend version.
+
+Non-dynamic scenes with explicit Hue effects show a passive effect icon when
+the companion (0.2.2 or newer) reports them. Dynamic playback controls take
+priority; normal scenes have no indicator.

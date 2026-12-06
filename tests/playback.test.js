@@ -15,7 +15,7 @@ function fixture(active='dynamic_palette', dynamic=true) {
 }
 test('actual bridge status is discovered independently of palette selection',()=>{
   const {hass}=fixture();
-  assert.deepEqual(scenePlayback(hass.states,id),{dynamic:true,autoDynamic:true,active:'dynamic_palette',companion:true});
+  assert.deepEqual(scenePlayback(hass.states,id),{dynamic:true,autoDynamic:true,active:'dynamic_palette',companion:true,effects:[]});
 });
 test('follow preserves saved autoplay; explicit modes use companion recall',async()=>{
   const {hass,calls}=fixture();
