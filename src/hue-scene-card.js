@@ -24,7 +24,7 @@
 import { createScrollGrid } from './scroll-grid.js';
 import { normalizeConfig } from './config.js';
 import { cardConfigForm, stubConfig } from './card-editor.js';
-import { roomLightForScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
+import { roomLightForScene, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom, scenePlayback } from './hue-scenes.js';
 
 
 const SELECTION_EVENT = 'hue-scene-selection';
@@ -48,12 +48,15 @@ function snapshotOf(light) {
   return JSON.stringify([light.state, brightness, rgb_color ?? hs_color, color_temp_kelvin]);
 }
 
+const SCENE_HEIGHT = 70;
+
 const TILE_HTML = `
   <ha-card role="button" tabindex="0" style="
     position:relative;
     display:flex;
     align-items:flex-end;
-    height:100px;
+    height:${SCENE_HEIGHT}px;
+    box-sizing:border-box;
     overflow:hidden;
     border:2px solid transparent;
     border-radius:18px;
@@ -64,7 +67,7 @@ const TILE_HTML = `
       display:flex;
       align-items:center;
       gap:6px;
-      padding:12px;
+      padding:10px 12px;
       color:white;
       font-size:14px;
       font-weight:650;
@@ -114,11 +117,31 @@ class HueSceneCard extends HTMLElement {
 
   /** Creates the tile. Runs once per config. */
   _build() {
+    this.style.position = 'relative';
+    this.style.display = 'block';
     this.innerHTML = TILE_HTML;
+    const playback = document.createElement('button');
+    playback.type = 'button';
+    playback.hidden = true;
+    playback.className = 'scene-playback';
+    playback.style.cssText = [
+      'position:absolute','top:4px','right:4px','width:28px','height:28px','padding:0',
+      'border:0','border-radius:50%','background:#00000044','color:white','cursor:pointer',
+      'z-index:1',
+    ].join(';');
+    const playbackIcon = document.createElement('ha-icon');
+    playbackIcon.style.setProperty('--mdc-icon-size', '18px');
+    playback.append(playbackIcon);
+    playback.onclick = event => {
+      event.stopPropagation();
+      const active = scenePlayback(this._hass?.states, this._config.entity).active;
+      this._activate(active === 'dynamic_palette' ? 'static' : 'dynamic');
+    };
+    this.append(playback);
     this._els = {
       card: this.querySelector('ha-card'),
       label: this.querySelector('.scene-name span'),
-      check: this.querySelector('.scene-name ha-icon'),
+      check: this.querySelector('.scene-name ha-icon'), playback, playbackIcon,
     };
     this._drawn = null;
 
@@ -141,13 +164,22 @@ class HueSceneCard extends HTMLElement {
     const label = name || sceneDisplayName(states, entity, roomName);
     const [from, to] = sceneColors(states, entity, this._config);
     const usable = Boolean(states?.[entity] && states[entity].state !== 'unavailable');
-    const selected = usable && selections.get(this._roomId)?.sceneId === entity;
+    const info = scenePlayback(states, entity);
+    const selected = usable && (info.active === 'unknown'
+      ? selections.get(this._roomId)?.sceneId === entity
+      : ['static', 'dynamic_palette'].includes(info.active));
+    const playing = info.active === 'dynamic_palette';
+    const companionService = info.companion && Boolean(this._hass?.services?.hue_scene_palette_companion?.recall_scene);
+    const canPlay = companionService || Boolean(this._hass?.services?.hue?.activate_scene);
+    const showPlayback = this._config.show_playback !== false && info.dynamic;
+    const playbackEnabled = usable && (playing ? companionService : canPlay);
+    const playbackLabel = playing ? 'Stop animation (recall static scene)' : 'Start dynamic scene';
 
-    const drawn = JSON.stringify([label, from, to, selected, usable]);
+    const drawn = JSON.stringify([label, from, to, selected, usable, showPlayback, playbackEnabled, playing]);
     if (drawn === this._drawn) return;
     this._drawn = drawn;
 
-    const { card, check } = this._els;
+    const { card, check, playback, playbackIcon } = this._els;
     this._els.label.textContent = label;
     card.setAttribute('aria-label', label);
     card.setAttribute('aria-pressed', String(selected));
@@ -158,15 +190,20 @@ class HueSceneCard extends HTMLElement {
     card.style.borderColor = selected ? from : 'transparent';
     card.style.boxShadow = selected ? `0 0 0 1px ${from},0 0 14px ${from}55` : 'none';
     check.style.display = selected ? 'inline-flex' : 'none';
+    playback.hidden = !showPlayback;
+    playback.disabled = !playbackEnabled;
+    playback.title = playbackEnabled ? playbackLabel : 'Dynamic scene (playback control unavailable)';
+    playback.setAttribute('aria-label', playback.title);
+    playbackIcon.setAttribute('icon', playing ? 'mdi:pause' : 'mdi:play');
   }
 
   // ---- selection -----------------------------------------------------------------
 
-  async _activate() {
+  async _activate(mode = this._config.activation_mode) {
     if (!this._hass || this._els.card.getAttribute('aria-disabled') === 'true') return;
     const { entity } = this._config;
     try {
-      await this._hass.callService('scene', 'turn_on', { entity_id: entity });
+      await recallScene(this._hass, entity, mode);
       if (this._roomId) setSelection(this._roomId, entity);
     } catch (error) {
       console.error('hue-scene-card: could not activate scene', error);
@@ -180,6 +217,7 @@ class HueSceneCard extends HTMLElement {
    * mark clears itself soon after the settle time.
    */
   _clearSelectionIfLightChanged() {
+    if (scenePlayback(this._hass.states, this._config.entity).active !== 'unknown') return;
     const selection = selections.get(this._roomId);
     if (selection?.sceneId !== this._config.entity) return;
 
@@ -212,7 +250,7 @@ class HueSceneGrid extends HTMLElement {
 
     this._scroll?.disconnect();
     this._scroll = createScrollGrid({
-      label: 'Room scenes', itemLabel: 'scenes', columns: this._columns, gap: 12, rowSize: '100px',
+      label: 'Room scenes', itemLabel: 'scenes', columns: this._columns, gap: 12, rowSize: SCENE_HEIGHT + 'px',
     });
     this.replaceChildren(this._scroll.wrap);
     this._grid = this._scroll.grid;

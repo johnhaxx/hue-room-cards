@@ -29,9 +29,12 @@ const labels = {
   environment: 'Preferred environmental sensors',
   show_temperature: 'Show temperature', show_humidity: 'Show humidity',
   scene_colors: 'Scene colors', palette_entity: 'Palette provider entity',
+  activation_mode: 'Scene activation preference', show_playback: 'Show dynamic playback control',
   columns: 'Visible columns', color_from: 'Gradient start (hex)', color_to: 'Gradient end (hex)',
 };
 const helpers = {
+  activation_mode: 'Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.',
+  show_playback: 'Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.',
   detail: 'Show the simplified room layout without scene shortcuts or navigation.',
   hue_group: 'Only needed if the Hue group name differs from the light group name.',
   scene_discovery: 'Automatic uses Hue group matching; manual uses the selected scenes only.',
@@ -48,6 +51,13 @@ const helpers = {
   color_from: 'Optional six-digit hex color, such as #123456. Set both colors to override the palette.',
   color_to: 'Optional six-digit hex color, such as #abcdef.',
 };
+
+function playbackFields(room = false) {
+  return [
+    select('activation_mode', [['follow','Follow Hue preference'], ['dynamic','Always dynamic'], ['static','Always static']], 'follow'),
+    ...(!room ? [toggle('show_playback', true)] : []),
+  ];
+}
 
 function sceneFields() {
   return [
@@ -81,6 +91,7 @@ export function cardConfigForm(kind) {
         toggle('show_temperature', true), toggle('show_humidity', true),
       ]),
       section('scene_options', 'Scene discovery', sceneFields()),
+      section('playback_options', 'Scene playback', playbackFields(true)),
       section('palette_options', 'Scene colors', paletteFields()),
       section('navigation_options', 'Navigation', [text('path'), text('dashboard')]),
     ];
@@ -88,11 +99,13 @@ export function cardConfigForm(kind) {
     schema = [
       entity('room', 'light', true), number('columns', 1, 8, 3),
       section('scene_options', 'Scene discovery', sceneFields()),
+      section('playback_options', 'Scene playback', playbackFields()),
       section('palette_options', 'Scene colors', paletteFields()),
     ];
   } else {
     schema = [
       entity('entity', 'scene', true), text('name'), entity('room', 'light'),
+      section('playback_options', 'Scene playback', playbackFields()),
       section('palette_options', 'Scene colors', paletteFields(true)),
     ];
   }

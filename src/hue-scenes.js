@@ -138,3 +138,33 @@ export function sceneColors(states, sceneId, config = {}) {
   return candidates.find(value => Array.isArray(value) && value.length === 2 &&
     value.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))) ?? FALLBACK_COLORS;
 }
+
+export function scenePlayback(states, sceneId) {
+  for (const provider of discoveredProviders(states)) {
+    if (['unavailable', 'unknown'].includes(provider.state) || provider.attributes.playback_schema !== 1) continue;
+    const value = provider.attributes.scene_playback?.[sceneId];
+    if (value && typeof value.dynamic === 'boolean') {
+      return { dynamic: value.dynamic, autoDynamic: value.auto_dynamic === true,
+        active: ['inactive', 'static', 'dynamic_palette'].includes(value.active) ? value.active : 'unknown',
+        companion: true };
+    }
+  }
+  return { dynamic: states?.[sceneId]?.attributes?.is_dynamic === true,
+    active: 'unknown', companion: false };
+}
+
+/** Never alter a saved Hue scene's autoplay preference. */
+export function recallScene(hass, sceneId, mode = 'follow') {
+  const info = scenePlayback(hass.states, sceneId);
+  if (mode === 'follow' || (!info.dynamic && mode === 'dynamic')) {
+    return hass.callService('scene', 'turn_on', { entity_id: sceneId });
+  }
+  if (info.companion && hass.services?.hue_scene_palette_companion?.recall_scene) {
+    return hass.callService('hue_scene_palette_companion', 'recall_scene', { entity_id: sceneId, mode });
+  }
+  if (mode === 'dynamic' && hass.services?.hue?.activate_scene) {
+    return hass.callService('hue', 'activate_scene', { entity_id: sceneId, dynamic: true });
+  }
+  if (!info.dynamic) return hass.callService('scene', 'turn_on', { entity_id: sceneId });
+  return Promise.reject(new Error('Explicit playback mode requires the Hue Scene Palette companion'));
+}

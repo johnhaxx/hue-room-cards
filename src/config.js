@@ -18,7 +18,7 @@ export function normalizeConfig(config, kind) {
   // Native editors may return empty strings or null when an optional field is cleared.
   for (const key of ['room', 'palette_entity', 'temperature_entity', 'humidity_entity',
     'media_player', 'environment_mode', 'area', 'hue_group', 'dashboard', 'path',
-    'name', 'icon', 'color_from', 'color_to', 'scene_discovery', 'scene_colors']) {
+    'name', 'icon', 'color_from', 'color_to', 'scene_discovery', 'scene_colors', 'activation_mode']) {
     if (result[key] == null || result[key] === '') delete result[key];
   }
   requireEntity(result[kind === 'grid' ? 'room' : 'entity'], kind === 'scene' ? 'scene' : 'light');
@@ -27,6 +27,8 @@ export function normalizeConfig(config, kind) {
   if (result.scene_discovery !== undefined && !['auto', 'manual', 'off'].includes(result.scene_discovery)) throw new Error('Invalid scene_discovery');
   if (result.scenes != null) result.scenes = entityList(result.scenes, 'scenes', 'scene');
   else delete result.scenes;
+  result.activation_mode ??= 'follow';
+  if (!['follow', 'dynamic', 'static'].includes(result.activation_mode)) throw new Error('Invalid activation_mode');
   result.scene_colors ??= 'auto';
   if (!['auto', 'neutral'].includes(result.scene_colors)) throw new Error('Invalid scene_colors');
   if (kind === 'room') {

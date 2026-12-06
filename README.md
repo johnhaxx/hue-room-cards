@@ -112,3 +112,16 @@ The core modules have unit tests and a headless Firefox test using simulated Hom
 Assistant states and service calls. The visual editor schemas and default configurations are tested; interactive
 editing in a live dashboard still needs verification. License selection and
 marketplace packaging are separate next steps.
+
+## Scene playback
+
+Room, scene grid, and individual scene cards support activation_mode:
+follow (default), dynamic, or static. The scene grid and individual tiles also
+support show_playback (default true). Dynamic-capable tiles have a play/pause
+control. The companion version 0.2.0 supplies live bridge scene status and
+explicit static recall. Without the companion, native Hue dynamic activation is
+available, but playback status is unknown and explicit static recall of a dynamic
+scene is not guaranteed, so the card does not silently substitute normal recall.
+Stopping animation reapplies the saved static scene; it does not freeze the
+current frame or edit the saved autoplay preference.
+Scene tiles are 70 CSS pixels high in this development build.

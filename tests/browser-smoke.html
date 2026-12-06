@@ -157,6 +157,7 @@ try {
   scrollHost.append(sceneOverflow);
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   const sceneScroller = sceneOverflow.querySelector('[role=region]');
+  check(sceneOverflow.querySelector('hue-scene-card ha-card').getBoundingClientRect().height===70,'Compact scene tile height');
   const sceneNext = sceneOverflow.querySelector('[aria-label="More scenes"]');
   const scenePrev = sceneOverflow.querySelector('[aria-label="Previous scenes"]');
   check(sceneNext.style.cssText === nextArrow.style.cssText,'Both grids use identical arrow appearance');
@@ -173,6 +174,28 @@ try {
   sceneScroller.dispatchEvent(new Event('scroll'));
   check(sceneNext.hidden && !scenePrev.hidden,'Scene overflow reverses indicators at end');
   scrollHost.remove();
+  const dynamicState = mode => ({...hass,
+    services:{hue_scene_palette_companion:{recall_scene:{}}},
+    states:{...hass.states,'scene.example':{...hass.states['scene.example'],attributes:{...hass.states['scene.example'].attributes,is_dynamic:true}},
+      'sensor.companion':{state:'1',attributes:{palette_provider:'hue_scene_palette_companion',palette_schema:1,playback_schema:1,scene_playback:{'scene.example':{active:mode,dynamic:true,auto_dynamic:true}}}}}
+  });
+  tile.hass=dynamicState('dynamic_palette');
+  const playback=tile.querySelector('.scene-playback');
+  check(!playback.hidden && playback.querySelector('ha-icon').getAttribute('icon')==='mdi:pause','Running scene shows pause control');
+  check(tile.querySelector('ha-card').getAttribute('aria-pressed')==='true','Bridge active status selects tile');
+  const playbackCount=calls.length;
+  playback.click();
+  await Promise.resolve();
+  check(calls.length===playbackCount+1 && calls.at(-1)[2].mode==='static','Pause explicitly recalls static scene once');
+  tile.hass=dynamicState('static');
+  check(playback.querySelector('ha-icon').getAttribute('icon')==='mdi:play','Static scene shows play control');
+  playback.click();
+  await Promise.resolve();
+  check(calls.at(-1)[2].mode==='dynamic','Play explicitly recalls dynamic scene');
+  tile.hass=dynamicState('inactive');
+  check(tile.querySelector('ha-card').getAttribute('aria-pressed')==='false','Bridge inactive status clears selection');
+  tile.hass=hass;
+  check(playback.hidden,'Static-only scene hides playback control');
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});

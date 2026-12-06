@@ -19,7 +19,7 @@
  * the UI immediately, then wait for Home Assistant to confirm (_pending).
  */
 import { ROOM_CARD_CSS } from './hue-room-styles.js';
-import { chooseShortcuts, rankByActivation, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
+import { chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
 
 
 import { normalizeConfig } from './config.js';
@@ -267,7 +267,10 @@ class HueRoomCard extends HTMLElement {
     button.title = label;
     button.setAttribute('aria-label', label);
     button.style.background = `linear-gradient(145deg,${sceneColors(states, sceneId, this._config).join(',')})`;
-    button.onclick = () => this._callService('scene', 'turn_on', { entity_id: sceneId });
+    button.onclick = async () => {
+      try { await recallScene(this._hass, sceneId, this._config.activation_mode); }
+      catch (error) { console.error('hue-room-card: scene recall failed', error); }
+    };
 
     const icon = document.createElement('ha-icon');
     icon.setAttribute('icon', 'mdi:palette');
