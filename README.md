@@ -125,3 +125,9 @@ scene is not guaranteed, so the card does not silently substitute normal recall.
 Stopping animation reapplies the saved static scene; it does not freeze the
 current frame or edit the saved autoplay preference.
 Scene tiles are 70 CSS pixels high in this development build.
+
+The scrolling light container compacts native horizontal light tiles that have a
+single bottom brightness feature. Set `compact_lights: false` to retain native
+spacing. Other nested card types and feature arrangements are unchanged. The
+optional style targets the native tile's shadow structure and falls back to the
+ordinary tile when unsupported by a Home Assistant frontend version.

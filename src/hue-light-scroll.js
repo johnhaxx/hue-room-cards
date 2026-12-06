@@ -1,5 +1,29 @@
 import { createScrollGrid } from './scroll-grid.js';
 
+/**
+ * Keep native light tile controls, but compact their single bottom brightness
+ * feature. Native tile internals may change; if unavailable leave the tile intact.
+ */
+export async function compactLightTile(card, config) {
+  if (config.type !== 'tile' || !config.entity?.startsWith('light.') ||
+      config.vertical || config.features_position === 'inline' ||
+      config.features?.length !== 1 || config.features[0]?.type !== 'light-brightness' ||
+      card.localName !== 'hui-tile-card') return;
+  await customElements.whenDefined('hui-tile-card');
+  await card.updateComplete;
+  const root = card.shadowRoot;
+  if (!root || root.querySelector('style[data-hue-compact-light]')) return;
+  const style = document.createElement('style');
+  style.setAttribute('data-hue-compact-light', '');
+  style.textContent = `
+    hui-card-features[slot="features"] {
+      --feature-height: 32px;
+      padding-bottom: 6px !important;
+    }
+  `;
+  root.append(style);
+}
+
 /** Scrollable, two-row container for ordinary Lovelace cards. */
 class HueLightScroll extends HTMLElement {
   setConfig(config) {
@@ -35,6 +59,13 @@ class HueLightScroll extends HTMLElement {
     }
 
     this.replaceChildren(wrap);
+    if (this.config.compact_lights !== false) {
+      this._childrenCards.forEach((card, index) => {
+        compactLightTile(card, this.config.cards[index]).catch(() => {
+          // Native card rendering is still usable if compaction is unsupported.
+        });
+      });
+    }
     if (this.isConnected) this._scroll.observe();
   }
 

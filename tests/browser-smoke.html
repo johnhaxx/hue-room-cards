@@ -196,6 +196,26 @@ try {
   check(tile.querySelector('ha-card').getAttribute('aria-pressed')==='false','Bridge inactive status clears selection');
   tile.hass=hass;
   check(playback.hidden,'Static-only scene hides playback control');
+  // Model the native tile's shadow structure and inherited feature height.
+  class MockNativeTile extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({mode:'open'});
+      this.shadowRoot.innerHTML = '<style>hui-card-features{display:block;--feature-height:42px;padding-bottom:12px} .slider{height:var(--feature-height)}</style><hui-card-features slot="features"><div class="slider"></div></hui-card-features>';
+      this.updateComplete = Promise.resolve();
+    }
+  }
+  if (!customElements.get('hui-tile-card')) customElements.define('hui-tile-card', MockNativeTile);
+  window.loadCardHelpers = async () => ({createCardElement: () => document.createElement('hui-tile-card')});
+  const lightConfig={type:'tile',entity:'light.example',features:[{type:'light-brightness'}],features_position:'bottom'};
+  const compact = mount('hue-light-scroll',{cards:[lightConfig,{...lightConfig,entity:'cover.example'}]});
+  const standard = mount('hue-light-scroll',{cards:[lightConfig],compact_lights:false});
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  const nested = compact.querySelectorAll('hui-tile-card');
+  check(nested[0].shadowRoot.querySelector('.slider').getBoundingClientRect().height===32,'Compact light retains 32px slider');
+  check(getComputedStyle(nested[0].shadowRoot.querySelector('hui-card-features')).paddingBottom==='6px','Compact light reduces bottom padding');
+  check(!nested[1].shadowRoot.querySelector('[data-hue-compact-light]'),'Non-light nested tiles unchanged');
+  check(!standard.querySelector('hui-tile-card').shadowRoot.querySelector('[data-hue-compact-light]'),'Compact styling can be disabled');
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});
