@@ -33,6 +33,7 @@ const DEFAULT_ICON = 'mdi:lightbulb-group';
 // so the control does not jump back while the lights are still catching up.
 const PENDING_TIMEOUT_MS = 5000;
 const BRIGHTNESS_TOLERANCE = 3; // percent; the reported value is rounded
+const VOLUME_SET_FEATURE = 4; // Home Assistant MediaPlayerEntityFeature.VOLUME_SET
 const KEYBOARD_STEP = 5; // percent per arrow key
 
 const BG_DETAIL = 'linear-gradient(155deg,#34363b,#202226)';
@@ -67,6 +68,7 @@ class HueRoomCard extends HTMLElement {
 
   setConfig(config) {
     if (!config?.entity) throw new Error('hue-room-card: "entity" is required');
+    if (this._config?.media_player !== config.media_player) this._lastReportedVolume = undefined;
     this._config = normalizeConfig(config, 'room');
     this._built = false; // rebuild from scratch with the new config
     this._render();
@@ -322,28 +324,48 @@ class HueRoomCard extends HTMLElement {
     const entity = this._config.media_player;
     if (!entity) return;
     const player = this._hass.states[entity];
-    const usable = available(player) && typeof player.attributes?.volume_level === 'number' &&
-      Number.isFinite(player.attributes.volume_level);
-    this._els.volumeRow.hidden = !usable;
-    setSliderEnabled(this._els.volumeTrack, usable);
-    if (!usable) this._volumeDragging = false;
-    if (!usable || this._volumeDragging) return;
+    const level = player?.attributes?.volume_level;
+    const reported = typeof level === 'number' && Number.isFinite(level)
+      ? Math.round(clamp(level, 0, 1) * 100) : undefined;
+    const features = player?.attributes?.supported_features;
+    const supportsVolume = Number.isInteger(features) ? Boolean(features & VOLUME_SET_FEATURE) : reported !== undefined;
+    const usable = available(player) && supportsVolume;
+    const { volumeRow, volumeTrack } = this._els;
+    // Configuration determines visibility; state determines availability.
+    volumeRow.hidden = false;
+    setSliderEnabled(volumeTrack, usable);
+    if (reported !== undefined && available(player)) this._lastReportedVolume = reported;
+    if (!usable) {
+      this._volumeDragging = false;
+      this._volumePending = null;
+    }
+    if (usable && this._volumeDragging) return;
 
-    const reported = Math.round(clamp(Number(player.attributes?.volume_level ?? 0), 0, 1) * 100);
     const pending = this._volumePending;
     if (pending) {
-      const confirmed = Math.abs(reported - pending.value) <= 2;
+      const confirmed = reported !== undefined && Math.abs(reported - pending.value) <= 2;
       const expired = Date.now() - pending.time >= PENDING_TIMEOUT_MS;
       if (!confirmed && !expired) return;
       this._volumePending = null;
     }
-    this._showVolume(reported);
+    const display = reported ?? this._lastReportedVolume;
+    this._showVolume(display ?? 0);
+    volumeTrack.dataset.unknown = String(display === undefined);
+    const status = !available(player) ? 'Speaker unavailable'
+      : !supportsVolume ? 'Volume control unavailable'
+      : reported === undefined ? (display === undefined ? 'Volume not reported' : 'Last reported volume: ' + display + '%')
+      : display + '%';
+    volumeTrack.setAttribute('aria-valuetext', status);
+    volumeTrack.title = status;
   }
 
   _showVolume(value) {
     this._volumeLevel = clamp(Math.round(value), 0, 100);
-    this._els.volumeTrack.style.setProperty('--pct', String(this._volumeLevel));
-    this._els.volumeTrack.setAttribute('aria-valuenow', String(this._volumeLevel));
+    const track = this._els.volumeTrack;
+    track.style.setProperty('--pct', String(this._volumeLevel));
+    track.setAttribute('aria-valuenow', String(this._volumeLevel));
+    track.setAttribute('aria-valuetext', this._volumeLevel + '%');
+    track.dataset.unknown = 'false';
   }
 
   _commitVolume() {

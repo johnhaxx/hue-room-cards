@@ -71,7 +71,7 @@ try {
   tile.hass = stale;
   check(room.querySelector('.power').disabled, 'Missing light disables power');
   check(room.querySelector('.brightness-track').getAttribute('aria-disabled') === 'true','Missing light disables brightness');
-  check(room.querySelector('.volume-row').hidden,'Missing media player hides volume');
+  check(!room.querySelector('.volume-row').hidden && room.querySelector('.volume-track').getAttribute('aria-disabled')==='true','Missing media player keeps a disabled volume row');
   check(room.querySelector('.room-readings').hidden,'Missing sensor hides readings');
   check(tile.querySelector('ha-card').getAttribute('aria-disabled') === 'true','Unavailable scene disables activation');
   room.querySelector('.power').click();
@@ -82,6 +82,26 @@ try {
   tile.hass = hass;
   check(!room.querySelector('.power').disabled,'Power recovers on reconnect');
   check(!room.querySelector('.room-readings').hidden,'Sensor recovers on reconnect');
+  const speakerOff = {...hass,states:{...hass.states,'media_player.example':{state:'off',attributes:{supported_features:4}}}};
+  room.hass = speakerOff;
+  const volume = room.querySelector('.volume-track');
+  check(!room.querySelector('.volume-row').hidden && volume.getAttribute('aria-disabled')==='false','Off speaker retains volume controls when supported');
+  check(volume.getAttribute('aria-valuetext')==='Last reported volume: 30%','Off speaker retains last reported volume');
+  const fresh = mount('hue-room-card',{entity:'light.example',media_player:'media_player.example'});
+  fresh.hass = speakerOff;
+  // Mount a fresh card with no previous reported volume.
+  const unknown = document.createElement('hue-room-card');
+  unknown.setConfig({entity:'light.example',media_player:'media_player.example'});
+  unknown.hass = speakerOff;
+  document.body.append(unknown);
+  const unknownTrack = unknown.querySelector('.volume-track');
+  check(unknownTrack.dataset.unknown==='true' && unknownTrack.getAttribute('aria-valuetext')==='Volume not reported','Unknown volume is not presented as a reported zero');
+  unknownTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'End'}));
+  check(calls.at(-1)[0]==='media_player' && calls.at(-1)[1]==='volume_set' && calls.at(-1)[2].volume_level===1,'Supported off speaker accepts volume set');
+  const fixed = {...hass,states:{...hass.states,'media_player.example':{state:'idle',attributes:{supported_features:0,volume_level:.3}}}};
+  room.hass=fixed;
+  check(volume.getAttribute('aria-disabled')==='true','Fixed-volume speaker disables slider');
+  room.hass=hass;
   const onoff = {...hass,states:{...hass.states,'light.example':{state:'on',attributes:{friendly_name:'Example Room',supported_color_modes:['onoff']}}}};
   room.hass = onoff;
   check(room.querySelector('.brightness-track').getAttribute('aria-disabled') === 'true','On/off-only light disables dimming');

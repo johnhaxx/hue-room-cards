@@ -132,6 +132,8 @@ export const ROOM_CARD_CSS = `
 /* Speaker volume: shares the brightness slider's track, fill and thumb styling. */
 .hue-room .volume-row { display: flex; align-items: center; gap: 9px; margin-top: 5px; }
 .hue-room .volume-row[hidden] { display: none; }
+.hue-room .volume-track[data-unknown="true"] .volume-fill,
+.hue-room .volume-track[data-unknown="true"] .volume-thumb { opacity: 0; }
 .hue-room .volume-row ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; opacity: .85; }
 .hue-room .volume-track {
   --pct: 0;
