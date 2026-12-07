@@ -9,7 +9,7 @@ Custom Home Assistant dashboard cards for Philips Hue, with scene-aware colors, 
 
 ## Features
 
-- Dynamic room backgrounds based on active scenes.
+- Scene-aware room backgrounds with adjustable opacity and optional frosted glass.
 - Room power and brightness controls.
 - Automatic scene discovery and recent scene shortcuts.
 - Dynamic scene playback controls and effect indicators.
@@ -70,11 +70,21 @@ entity: light.example_room
 | `additional_power_entities` | Additional lights controlled by the power button |
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
-| `background_opacity` | Neutral background opacity, whole number 0–100% (default: 100) |
-| `scene_color_opacity` | Scene palette opacity, whole number 0–100% (default: follows background opacity) |
+| `background_opacity` | Neutral background opacity, 0–100 (default: 100) |
+| `scene_color_opacity` | Scene gradient opacity, 0–100 (default: background opacity) |
 | `glass_effect` | Frosted glass surface (default: false) |
 
-Adjust Background opacity and Scene color opacity independently in the visual editor to keep a neutral room translucent while showing vivid scene colors. The scene slider applies when the existing scene selection has a palette; off, detail, missing-palette and neutral-mode backgrounds use Background opacity. At 0%, the corresponding background is transparent unless Glass effect is enabled. Glass effect keeps a subtle tinted, blurred surface with a soft shadow.
+For a translucent room card with vivid scene colors:
+
+```yaml
+type: custom:hue-room-card
+entity: light.example_room
+background_opacity: 25
+scene_color_opacity: 75
+glass_effect: true
+```
+
+Both opacity sliders accept whole percentages. Off, detail and neutral/fallback backgrounds use Background opacity. Glass effect adds a separate tinted, blurred surface; controls remain opaque.
 
 ### Environmental readings
 
