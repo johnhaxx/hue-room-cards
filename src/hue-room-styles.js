@@ -33,6 +33,7 @@ export const ROOM_CARD_CSS = `
 /* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
   background: #252729;
+  transition: opacity .9s ease-in-out;
   position: absolute;
   top: 0;
   right: 0;
@@ -214,6 +215,7 @@ export const ROOM_CARD_CSS = `
 .hue-room button:focus-visible,
 .hue-room [tabindex]:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
+  .hue-room .hue-background,
   .hue-room .hue-bg-layer { transition: none; }
 }
 `;

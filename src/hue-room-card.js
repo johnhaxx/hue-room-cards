@@ -13,7 +13,8 @@
  *   additional_power_entities  optional lights included in power only, not dimming/scenes
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
- *   background_opacity  0-100; opacity of the room background (default 100)
+ *   background_opacity  0-100; opacity of the neutral background (default 100)
+ *   scene_color_opacity  0-100; scene palette opacity (defaults to background_opacity)
  *   glass_effect   true = optional frosted surface behind the room background
  *
  * How it works: the DOM is built once (_build). After that, every Home
@@ -21,6 +22,7 @@
  * the UI immediately, then wait for Home Assistant to confirm (_pending).
  */
 import { ROOM_CARD_CSS } from './hue-room-styles.js';
+import { FALLBACK_COLORS } from './hue-colors.js';
 import { bindDragSlider } from './drag-slider.js';
 import { activeSceneId, chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
 import { reportActivationError } from './notify.js';
@@ -176,8 +178,8 @@ class HueRoomCard extends HTMLElement {
     const surfaceColor = glass ? 'rgba(28, 32, 36, 0.22)' : 'transparent';
     surface.style.background = surfaceColor;
     surface.style.setProperty('--ha-card-background', surfaceColor);
-    find('.hue-background').style.opacity = String(this._config.background_opacity / 100);
     this._els = {
+      background: find('.hue-background'),
       layers: [...this.querySelectorAll('.hue-bg-layer')],
       name: find('.name'),
       shortcuts: find('.shortcuts'),
@@ -239,7 +241,8 @@ class HueRoomCard extends HTMLElement {
       this._showShortcuts(chooseShortcuts(sceneIds, recentIds, this._config.shortcuts));
       // The companion knows which scene is live; otherwise use the last activated one.
       const lastSceneId = activeSceneId(states, sceneIds) ?? recentIds[0];
-      this._showBackground(primaryOn ? this._litBackground(light, lastSceneId) : (on ? BG_NO_SCENE : BG_OFF));
+      if (primaryOn) this._showLitBackground(light, lastSceneId);
+      else this._showBackground(on ? BG_NO_SCENE : BG_OFF);
     }
 
     this._updateVolume();
@@ -284,14 +287,19 @@ class HueRoomCard extends HTMLElement {
 
   // ---- background ----------------------------------------------------------------
 
-  _litBackground(light, lastSceneId) {
-    if (!lastSceneId) return BG_NO_SCENE;
+  _showLitBackground(light, lastSceneId) {
+    if (!lastSceneId) return this._showBackground(BG_NO_SCENE);
     const colors = sceneColors(this._hass.states, lastSceneId, this._config);
-    return sceneBackground(colors, light.attributes?.brightness ?? 255);
+    // Explicit neutral mode and missing palettes return the shared fallback.
+    const opacity = colors === FALLBACK_COLORS
+      ? this._config.background_opacity : this._config.scene_color_opacity;
+    this._showBackground(sceneBackground(colors, light.attributes?.brightness ?? 255), opacity);
   }
 
-  /** Crossfades to a new background: paint it on the hidden layer, then swap the two. */
-  _showBackground(background) {
+  /** Crossfade the gradient and independently animate changes in group opacity. */
+  _showBackground(background, opacity = this._config.background_opacity) {
+    const value = String(opacity / 100);
+    if (this._els.background.style.opacity !== value) this._els.background.style.opacity = value;
     if (background === this._background) return;
     const { layers } = this._els;
 

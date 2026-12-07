@@ -473,7 +473,31 @@ try {
     getComputedStyle(fadedRoom.querySelector('ha-card')).getPropertyValue('--ha-card-backdrop-filter').trim()==='',
     'Disabling glass restores complete transparency without residual blur');
   legacyStyle.remove();
-  [defaultRoom,opaqueRoom,fadedRoom].forEach(card=>card.remove());
+  const separate = mount('hue-room-card',{...opacityConfig,background_opacity:30,scene_color_opacity:75,glass_effect:true});
+  check(bg(separate).style.opacity==='0.75','A known scene palette uses scene opacity independently of the neutral background');
+  const lightOff = {...hass,states:{...hass.states,'light.example':{...hass.states['light.example'],state:'off'}}};
+  separate.hass = lightOff;
+  check(bg(separate).style.opacity==='0.3','Turning the room off restores neutral opacity');
+  separate.hass = hass;
+  check(bg(separate).style.opacity==='0.75' && separate.querySelector('ha-card').classList.contains('hue-room--glass'),
+    'Turning on with the selected scene restores scene opacity and preserves glass');
+  const noPalette = {...hass,states:{...hass.states,'sensor.palette':{state:'unavailable',attributes:{}}}};
+  separate.hass = noPalette;
+  check(bg(separate).style.opacity==='0.3','Missing palette uses neutral opacity');
+  separate.hass = hass;
+  separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:75,scene_colors:'neutral'});
+  check(bg(separate).style.opacity==='0.3','Explicit neutral mode uses neutral opacity');
+  separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:75,detail:true});
+  check(bg(separate).style.opacity==='0.3','Detail layout uses neutral opacity');
+  separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:0});
+  check(bg(separate).style.opacity==='0','Explicit zero scene opacity is respected');
+  separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:100});
+  check(bg(separate).style.opacity==='1','Explicit full scene opacity is respected');
+  separate.setConfig({...opacityConfig,background_opacity:30});
+  check(bg(separate).style.opacity==='0.3','Clearing scene opacity inherits neutral opacity');
+  separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:75,scene_discovery:'off'});
+  check(bg(separate).style.opacity==='0.3','No selected scene uses neutral opacity');
+  [defaultRoom,opaqueRoom,fadedRoom,separate].forEach(card=>card.remove());
 
   const disconnected = mount('hue-room-card',{entity:'light.example'});
   const beforeDisconnect=calls.length;

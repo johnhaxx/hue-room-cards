@@ -37,6 +37,17 @@ test('background opacity uses an optional percentage slider on room cards only',
     assert.ok(!fields(cardConfigForm(kind).schema).some(x => x.name === field.name));
   }
 });
+test('scene color opacity uses an independent optional room-only slider', () => {
+  const form = cardConfigForm('room');
+  const field = fields(form.schema).find(x => x.name === 'scene_color_opacity');
+  assert.deepEqual(field.selector.number,{min:0,max:100,step:1,mode:'slider',unit_of_measurement:'%'});
+  assert.equal(field.default,undefined);
+  assert.equal(form.computeLabel(field),'Scene color opacity');
+  assert.match(form.computeHelper(field),/Leave unset/);
+  for (const kind of ['grid','scene']) {
+    assert.ok(!fields(cardConfigForm(kind).schema).some(x=>x.name===field.name));
+  }
+});
 test('glass effect is an optional room-only toggle', () => {
   const form = cardConfigForm('room');
   const field = fields(form.schema).find(x => x.name === 'glass_effect');

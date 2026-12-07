@@ -70,10 +70,11 @@ entity: light.example_room
 | `additional_power_entities` | Additional lights controlled by the power button |
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
-| `background_opacity` | Background transparency, whole number 0–100% (default: 100) |
+| `background_opacity` | Neutral background opacity, whole number 0–100% (default: 100) |
+| `scene_color_opacity` | Scene palette opacity, whole number 0–100% (default: follows background opacity) |
 | `glass_effect` | Frosted glass surface (default: false) |
 
-Adjust Background opacity in the visual editor to reveal the dashboard wallpaper without fading controls. At 0%, the background is transparent unless Glass effect is enabled. Glass effect keeps a subtle tinted, blurred surface with a soft shadow.
+Adjust Background opacity and Scene color opacity independently in the visual editor to keep a neutral room translucent while showing vivid scene colors. The scene slider applies when the existing scene selection has a palette; off, detail, missing-palette and neutral-mode backgrounds use Background opacity. At 0%, the corresponding background is transparent unless Glass effect is enabled. Glass effect keeps a subtle tinted, blurred surface with a soft shadow.
 
 ### Environmental readings
 

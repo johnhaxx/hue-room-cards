@@ -5,6 +5,7 @@
 ### Added
 - Per-room background opacity slider (0–100%), revealing dashboard wallpaper without fading controls; the original appearance is preserved by default.
 - Optional frosted glass effect for room cards, independent of background opacity.
+- Independent scene color opacity slider (0–100%), inheriting background opacity when unset.
 
 ## 0.1.0-beta.1
 

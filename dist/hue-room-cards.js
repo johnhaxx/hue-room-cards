@@ -226,6 +226,7 @@ var ROOM_CARD_CSS = `
 /* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
   background: #252729;
+  transition: opacity .9s ease-in-out;
   position: absolute;
   top: 0;
   right: 0;
@@ -407,9 +408,16 @@ var ROOM_CARD_CSS = `
 .hue-room button:focus-visible,
 .hue-room [tabindex]:focus-visible { outline: 2px solid white; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
+  .hue-room .hue-background,
   .hue-room .hue-bg-layer { transition: none; }
 }
 `;
+
+// src/hue-colors.js
+var FALLBACK_COLORS = ["#8b8c98", "#484b62"];
+function normalize(text2) {
+  return String(text2 != null ? text2 : "").trim().normalize("NFC").toLowerCase();
+}
 
 // src/drag-slider.js
 var KEY_COMMIT_DELAY_MS = 300;
@@ -497,12 +505,6 @@ function bindDragSlider({
   });
   track.addEventListener("blur", flush);
   return { flush, cancel };
-}
-
-// src/hue-colors.js
-var FALLBACK_COLORS = ["#8b8c98", "#484b62"];
-function normalize(text2) {
-  return String(text2 != null ? text2 : "").trim().normalize("NFC").toLowerCase();
 }
 
 // src/hue-scenes.js
@@ -745,7 +747,7 @@ function scenePalettes(value) {
   return value;
 }
 function normalizeConfig(config, kind) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   const result = { ...config };
   for (const key of [
@@ -798,16 +800,21 @@ function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
       throw new Error("background_opacity must be an integer between 0 and 100");
     }
+    if (result.scene_color_opacity === "") delete result.scene_color_opacity;
+    (_g = result.scene_color_opacity) != null ? _g : result.scene_color_opacity = result.background_opacity;
+    if (!Number.isInteger(result.scene_color_opacity) || result.scene_color_opacity < 0 || result.scene_color_opacity > 100) {
+      throw new Error("scene_color_opacity must be an integer between 0 and 100");
+    }
     if (result.glass_effect === "") delete result.glass_effect;
-    (_g = result.glass_effect) != null ? _g : result.glass_effect = false;
+    (_h = result.glass_effect) != null ? _h : result.glass_effect = false;
     if (typeof result.glass_effect !== "boolean") throw new Error("glass_effect must be a boolean");
-    (_h = result.shortcuts) != null ? _h : result.shortcuts = 3;
+    (_i = result.shortcuts) != null ? _i : result.shortcuts = 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error("shortcuts must be an integer between 0 and 6");
     }
   }
   if (kind === "grid") {
-    (_i = result.columns) != null ? _i : result.columns = 3;
+    (_j = result.columns) != null ? _j : result.columns = 3;
     if (!Number.isInteger(result.columns) || result.columns < 1 || result.columns > 8) {
       throw new Error("columns must be an integer between 1 and 8");
     }
@@ -852,6 +859,7 @@ var labels = {
   detail: "Detail layout",
   tablet_layout: "Compact tablet layout",
   background_opacity: "Background opacity",
+  scene_color_opacity: "Scene color opacity",
   glass_effect: "Glass effect",
   shortcuts: "Recent scene shortcuts",
   hue_group: "Hue group name override",
@@ -880,7 +888,8 @@ var helpers = {
   activation_mode: "Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.",
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
-  background_opacity: "0% reveals the dashboard; 100% preserves the original background. Controls stay visible. Glass effect adds a separate translucent surface.",
+  background_opacity: "Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.",
+  scene_color_opacity: "Opacity when a scene palette is available. Leave unset to follow Background opacity. Detail cards and neutral colors use Background opacity.",
   glass_effect: "Adds a subtle frosted surface and shadow, most visible at low background opacity.",
   hue_group: "Only needed if the Hue group name differs from the light group name.",
   scene_discovery: "Automatic uses Hue group matching; manual uses the selected scenes only.",
@@ -940,6 +949,13 @@ function cardConfigForm(kind) {
         toggle("tablet_layout"),
         number("shortcuts", 0, 6, 3),
         { name: "background_opacity", default: 100, selector: { number: {
+          min: 0,
+          max: 100,
+          step: 1,
+          mode: "slider",
+          unit_of_measurement: "%"
+        } } },
+        { name: "scene_color_opacity", selector: { number: {
           min: 0,
           max: 100,
           step: 1,
@@ -1191,8 +1207,8 @@ var HueRoomCard = class extends HTMLElement {
     const surfaceColor = glass ? "rgba(28, 32, 36, 0.22)" : "transparent";
     surface.style.background = surfaceColor;
     surface.style.setProperty("--ha-card-background", surfaceColor);
-    find(".hue-background").style.opacity = String(this._config.background_opacity / 100);
     this._els = {
+      background: find(".hue-background"),
       layers: [...this.querySelectorAll(".hue-bg-layer")],
       name: find(".name"),
       shortcuts: find(".shortcuts"),
@@ -1249,7 +1265,8 @@ var HueRoomCard = class extends HTMLElement {
       const recentIds = rankByActivation(states, sceneIds);
       this._showShortcuts(chooseShortcuts(sceneIds, recentIds, this._config.shortcuts));
       const lastSceneId = (_c = activeSceneId(states, sceneIds)) != null ? _c : recentIds[0];
-      this._showBackground(primaryOn ? this._litBackground(light, lastSceneId) : on ? BG_NO_SCENE : BG_OFF);
+      if (primaryOn) this._showLitBackground(light, lastSceneId);
+      else this._showBackground(on ? BG_NO_SCENE : BG_OFF);
     }
     this._updateVolume();
     this._updateReadings();
@@ -1290,14 +1307,17 @@ var HueRoomCard = class extends HTMLElement {
     return (_c = (_b = (_a = this._hass.states[this._config.entity]) == null ? void 0 : _a.attributes) == null ? void 0 : _b.friendly_name) != null ? _c : "";
   }
   // ---- background ----------------------------------------------------------------
-  _litBackground(light, lastSceneId) {
+  _showLitBackground(light, lastSceneId) {
     var _a, _b;
-    if (!lastSceneId) return BG_NO_SCENE;
+    if (!lastSceneId) return this._showBackground(BG_NO_SCENE);
     const colors = sceneColors(this._hass.states, lastSceneId, this._config);
-    return sceneBackground(colors, (_b = (_a = light.attributes) == null ? void 0 : _a.brightness) != null ? _b : 255);
+    const opacity = colors === FALLBACK_COLORS ? this._config.background_opacity : this._config.scene_color_opacity;
+    this._showBackground(sceneBackground(colors, (_b = (_a = light.attributes) == null ? void 0 : _a.brightness) != null ? _b : 255), opacity);
   }
-  /** Crossfades to a new background: paint it on the hidden layer, then swap the two. */
-  _showBackground(background) {
+  /** Crossfade the gradient and independently animate changes in group opacity. */
+  _showBackground(background, opacity = this._config.background_opacity) {
+    const value = String(opacity / 100);
+    if (this._els.background.style.opacity !== value) this._els.background.style.opacity = value;
     if (background === this._background) return;
     const { layers } = this._els;
     if (this._background === null) {

@@ -22,6 +22,7 @@ const labels = {
   entity: 'Entity', room: 'Room light group', name: 'Display name', icon: 'Icon',
   detail: 'Detail layout', tablet_layout: 'Compact tablet layout',
   background_opacity: 'Background opacity',
+  scene_color_opacity: 'Scene color opacity',
   glass_effect: 'Glass effect',
   shortcuts: 'Recent scene shortcuts', hue_group: 'Hue group name override',
   scene_discovery: 'Scene discovery mode', scenes: 'Explicit scene entities', additional_power_entities: 'Additional lights for power control',
@@ -38,7 +39,8 @@ const helpers = {
   activation_mode: 'Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.',
   show_playback: 'Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.',
   detail: 'Show the simplified room layout without scene shortcuts or navigation.',
-  background_opacity: '0% reveals the dashboard; 100% preserves the original background. Controls stay visible. Glass effect adds a separate translucent surface.',
+  background_opacity: 'Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.',
+  scene_color_opacity: 'Opacity when a scene palette is available. Leave unset to follow Background opacity. Detail cards and neutral colors use Background opacity.',
   glass_effect: 'Adds a subtle frosted surface and shadow, most visible at low background opacity.',
   hue_group: 'Only needed if the Hue group name differs from the light group name.',
   scene_discovery: 'Automatic uses Hue group matching; manual uses the selected scenes only.',
@@ -101,6 +103,9 @@ export function cardConfigForm(kind) {
       section('layout_options', 'Layout and controls', [
         toggle('detail'), toggle('tablet_layout'), number('shortcuts', 0, 6, 3),
         { name: 'background_opacity', default: 100, selector: { number: {
+          min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
+        } } },
+        { name: 'scene_color_opacity', selector: { number: {
           min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
         } } },
         toggle('glass_effect'),

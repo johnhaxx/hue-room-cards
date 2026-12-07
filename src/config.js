@@ -73,6 +73,12 @@ export function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
       throw new Error('background_opacity must be an integer between 0 and 100');
     }
+    // An unset scene opacity inherits the neutral background opacity.
+    if (result.scene_color_opacity === '') delete result.scene_color_opacity;
+    result.scene_color_opacity ??= result.background_opacity;
+    if (!Number.isInteger(result.scene_color_opacity) || result.scene_color_opacity < 0 || result.scene_color_opacity > 100) {
+      throw new Error('scene_color_opacity must be an integer between 0 and 100');
+    }
     if (result.glass_effect === '') delete result.glass_effect;
     result.glass_effect ??= false;
     if (typeof result.glass_effect !== 'boolean') throw new Error('glass_effect must be a boolean');
