@@ -22,7 +22,8 @@ export const BUILD_OPTIONS = {
   format: 'esm',
   target: 'es2019',
   outfile: 'dist/hue-room-cards.js',
-  banner: { js: '/* Hue Room Cards ' + version + ' */' },
+  // The HACS asset is distributed independently of the repository.
+  banner: { js: '/* Hue Room Cards ' + version + ' */\n/*! SPDX-License-Identifier: Apache-2.0\n' + readFileSync(resolve(root, 'LICENSE'), 'utf8').trimEnd() + '\n*/' },
   logLevel: 'warning',
 };
 

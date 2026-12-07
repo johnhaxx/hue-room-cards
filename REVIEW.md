@@ -27,4 +27,8 @@ theme contrast, and clean HACS installation remain to be tested.
 
 The stated HA 2026.1 frontend minimum is provisional: actual HA frontend testing
 has only been done on 2026.12.0. CI workflows are not yet run on GitHub.
-See RELEASING.md for license, repository identity, screenshots and packaging gates.
+See RELEASING.md for repository identity, screenshots and packaging gates.
+
+## License
+
+Apache-2.0 adopted by the owner. The runtime bundle contains only project modules. esbuild and Acorn are MIT-licensed development tools and are not distributed in the bundle. No copied third-party source or required additional attribution was identified in the inspected tracked files; this is not an exhaustive provenance audit.

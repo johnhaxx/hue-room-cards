@@ -2,11 +2,11 @@
 
 ## One-time setup (open publication gates)
 
-- [ ] Choose a license and add `LICENSE`; update the License section of `README.md`.
+- [x] Adopt Apache-2.0; include the full license in the repository and distribution.
 - [ ] Create the public repository; replace `<REPOSITORY_URL>` in `README.md`.
 - [ ] Add a repository description and topics (HACS default-repository requirement).
 - [ ] Add sanitized screenshots to `README.md` (no real household names or entities).
-- [ ] Confirm the minimum Home Assistant version in `hacs.json` (currently 2026.1.0) on a real installation of that version.
+- [ ] Confirm the minimum Home Assistant version in `hacs.json` (currently 2026.12.0) on a real installation of that version.
 - [ ] Verify on real hardware: mobile touch dragging, thumb tap to more-info, keyboard, a screen reader, the visual editor (save and reopen), and a clean HACS installation.
 
 ## Each release

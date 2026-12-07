@@ -31,3 +31,9 @@ test('build is self-contained and carries the package version', () => {
   assert.ok(code.startsWith('/* Hue Room Cards ' + version + ' */'));
   assert.equal(/^\s*import\s/m.test(code), false, 'no unresolved imports');
 });
+
+test('standalone release asset includes the full project license', () => {
+  const license = readFileSync(new URL('../LICENSE', import.meta.url), 'utf8').trimEnd();
+  assert.ok(code.includes('SPDX-License-Identifier: Apache-2.0'));
+  assert.ok(code.includes(license));
+});
