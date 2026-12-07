@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.1
 
 ### Fixed
 - Refused playback requests (static recall of a dynamic scene without the companion, or dynamic playback without any capable service) now show a Home Assistant notification instead of failing silently.
