@@ -31,6 +31,10 @@ jobs:
           fi
       - run: npm test
       - run: npm run build
+      - uses: browser-actions/setup-firefox@2ddc1281882c66dd6a359947714eed0a4b91afc1 # v1
+        with:
+          firefox-version: latest-esr
+      - run: firefox --version
       - run: python3 tests/browser-smoke.py
       - name: Attach bundle to the release
         env:

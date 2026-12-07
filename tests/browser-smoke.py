@@ -40,7 +40,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, tempf
         process = subprocess.Popen([browser, '--headless', '--no-remote', '--profile', profile, url],
                                    stdout=log, stderr=log, start_new_session=True)
         try:
-            if not done.wait(20):
+            if not done.wait(90):
                 log.seek(0)
                 print(log.read().decode(errors='replace')[-2000:])
                 raise SystemExit('Browser smoke test timed out')

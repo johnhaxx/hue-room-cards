@@ -5,10 +5,12 @@
 - [x] Adopt Apache-2.0; include the full license in the repository and distribution.
 - [x] Assign the repository URL and update installation instructions.
 - [ ] Make the repository public after privacy review and hardware verification.
-- [ ] Add a repository description and topics (HACS default-repository requirement).
+- [x] Add a repository description and topics (HACS default-repository requirement).
 - [ ] Add sanitized screenshots to `README.md` (no real household names or entities).
 - [ ] Confirm the minimum Home Assistant version in `hacs.json` (currently 2026.12.0) on a real installation of that version.
 - [ ] Verify on real hardware: mobile touch dragging, thumb tap to more-info, keyboard, a screen reader, the visual editor (save and reopen), and a clean HACS installation.
+
+- [ ] Run full HACS validation after changing repository visibility to public; the private-repository job is intentionally skipped.
 
 ## Each release
 

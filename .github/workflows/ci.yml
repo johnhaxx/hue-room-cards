@@ -26,7 +26,10 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      # GitHub's Ubuntu runners include Firefox.
+      - uses: browser-actions/setup-firefox@2ddc1281882c66dd6a359947714eed0a4b91afc1 # v1
+        with:
+          firefox-version: latest-esr
+      - run: firefox --version
       - name: Headless browser smoke test
         run: python3 tests/browser-smoke.py
       - name: Benchmark (informational)
@@ -37,6 +40,8 @@ jobs:
           path: dist/hue-room-cards.js
 
   hacs:
+    # Full HACS validation is only supported after the repository is public.
+    if: ${{ !github.event.repository.private }}
     name: HACS validation
     runs-on: ubuntu-latest
     steps:
