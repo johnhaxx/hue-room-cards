@@ -22,6 +22,7 @@ import { createScrollGrid } from './scroll-grid.js';
 import { normalizeConfig } from './config.js';
 import { cardConfigForm, stubConfig } from './card-editor.js';
 import { roomLightForScene, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom, scenePlayback } from './hue-scenes.js';
+import { reportActivationError } from './notify.js';
 
 
 const SELECTION_EVENT = 'hue-scene-selection';
@@ -52,7 +53,21 @@ const EFFECT_ICONS = {
 
 const SCENE_HEIGHT = 70;
 
+// Focus rings are drawn inside the tile: the scroller clips anything outside
+// its 70px rows. Inline styles cannot express :focus-visible.
+const TILE_CSS = `
+  hue-scene-card > ha-card:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -5px;
+  }
+  hue-scene-card > .scene-playback:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 1px;
+  }
+`;
+
 const TILE_HTML = `
+  <style>${TILE_CSS}</style>
   <ha-card role="button" tabindex="0" style="
     position:relative;
     display:flex;
@@ -190,7 +205,7 @@ class HueSceneCard extends HTMLElement {
     const effects = !info.dynamic ? info.effects : [];
     const effectLabel = effects.length ? 'Special effect: ' + effects.map(effect =>
       effect.replace(/_/g, ' ')).join(', ') : '';
-    const effectIconName = effects.length === 1 && Object.hasOwn(EFFECT_ICONS, effects[0])
+    const effectIconName = effects.length === 1 && Object.prototype.hasOwnProperty.call(EFFECT_ICONS, effects[0])
       ? EFFECT_ICONS[effects[0]] : 'mdi:creation';
     const playbackEnabled = usable && (playing ? companionService : canPlay);
     const playbackLabel = playing ? 'Stop animation (recall static scene)' : 'Start dynamic scene';
@@ -203,7 +218,9 @@ class HueSceneCard extends HTMLElement {
     this._els.label.textContent = label;
     card.setAttribute('aria-label', effectLabel ? label + ', ' + effectLabel : label);
     card.title = effectLabel;
-    card.setAttribute('aria-pressed', String(selected));
+    // The tile activates a scene; it is not a toggle, so mark the active one as current.
+    if (selected) card.setAttribute('aria-current', 'true');
+    else card.removeAttribute('aria-current');
     card.setAttribute('aria-disabled', String(!usable));
     card.tabIndex = usable ? 0 : -1;
     card.style.opacity = usable ? '1' : '.45';
@@ -231,7 +248,7 @@ class HueSceneCard extends HTMLElement {
       await recallScene(this._hass, entity, mode);
       if (this._config === config && roomId) setSelection(roomId, entity);
     } catch (error) {
-      console.error('hue-scene-card: could not activate scene', error);
+      reportActivationError(this, error, 'hue-scene-card');
     }
   }
 
@@ -308,8 +325,9 @@ class HueSceneGrid extends HTMLElement {
     const label = id => sceneDisplayName(states, id, roomName);
     const sceneIds = [...sceneIdsForRoom(states, room, this._config, this._hass.entities, this._hass.devices)].sort((a, b) => label(a).localeCompare(label(b)));
 
-    // Recreate the tiles only when the list of scenes changes.
-    const key = sceneIds.join('|');
+    // Recreate the tiles only when the list of scenes or the room name changes;
+    // the room name is used to shorten tile labels.
+    const key = JSON.stringify([roomName, sceneIds]);
     if (key !== this._sceneIds) {
       this._sceneIds = key;
       this._tiles = sceneIds.map(entity => {

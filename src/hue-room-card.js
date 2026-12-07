@@ -20,8 +20,8 @@
  */
 import { ROOM_CARD_CSS } from './hue-room-styles.js';
 import { bindDragSlider } from './drag-slider.js';
-import { chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
-
+import { activeSceneId, chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
+import { reportActivationError } from './notify.js';
 
 import { normalizeConfig } from './config.js';
 import { cardConfigForm, stubConfig } from './card-editor.js';
@@ -36,6 +36,7 @@ const PENDING_TIMEOUT_MS = 5000;
 const BRIGHTNESS_TOLERANCE = 3; // percent; the reported value is rounded
 const VOLUME_SET_FEATURE = 4; // Home Assistant MediaPlayerEntityFeature.VOLUME_SET
 const KEYBOARD_STEP = 5; // percent per arrow key
+const THUMB_TITLE = 'Drag to adjust. Tap for more controls.';
 
 const BG_DETAIL = 'linear-gradient(155deg,#34363b,#202226)';
 const BG_OFF = 'linear-gradient(155deg,#37393b,#252729)';
@@ -75,7 +76,14 @@ class HueRoomCard extends HTMLElement {
       this._volumeRequest = null;
     }
     this._config = normalizeConfig(config, 'room');
+    // Keyboard input for the previous configuration is discarded, not sent.
+    this._sliders?.forEach(slider => slider.cancel());
+    this._sliders = [];
     this._clearPendingTimers();
+    this._pending = null;
+    this._volumePending = null;
+    this._dragging = false;
+    this._volumeDragging = false;
     this._built = false; // rebuild from scratch with the new config
     this._render();
   }
@@ -90,6 +98,8 @@ class HueRoomCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    // Removing a card must never send a delayed control command.
+    this._sliders?.forEach(slider => slider.cancel());
     this._clearPendingTimers();
     this._pending = null;
     this._volumePending = null;
@@ -213,7 +223,9 @@ class HueRoomCard extends HTMLElement {
       const sceneIds = sceneIdsForRoom(states, entity, this._config, this._hass.entities, this._hass.devices);
       const recentIds = rankByActivation(states, sceneIds);
       this._showShortcuts(chooseShortcuts(sceneIds, recentIds, this._config.shortcuts));
-      this._showBackground(primaryOn ? this._litBackground(light, recentIds[0]) : (on ? BG_NO_SCENE : BG_OFF));
+      // The companion knows which scene is live; otherwise use the last activated one.
+      const lastSceneId = activeSceneId(states, sceneIds) ?? recentIds[0];
+      this._showBackground(primaryOn ? this._litBackground(light, lastSceneId) : (on ? BG_NO_SCENE : BG_OFF));
     }
 
     this._updateVolume();
@@ -224,7 +236,7 @@ class HueRoomCard extends HTMLElement {
     if (this._dragging || this._isPending(this._pending?.kind === 'brightness' ? primaryOn : on, brightnessPct(light))) return;
     this._els.power.dataset.on = String(on);
     this._els.power.setAttribute('aria-pressed', String(on));
-    this._showLevel(brightnessPct(light));
+    this._showLevel(brightnessPct(light), !primaryOn);
   }
 
   _updateReadings() {
@@ -304,7 +316,7 @@ class HueRoomCard extends HTMLElement {
     button.style.background = `linear-gradient(145deg,${sceneColors(states, sceneId, this._config).join(',')})`;
     button.onclick = async () => {
       try { await recallScene(this._hass, sceneId, this._config.activation_mode); }
-      catch (error) { console.error('hue-room-card: scene recall failed', error); }
+      catch (error) { reportActivationError(this, error, 'hue-room-card'); }
     };
 
     const icon = document.createElement('ha-icon');
@@ -316,10 +328,17 @@ class HueRoomCard extends HTMLElement {
   // ---- controls ------------------------------------------------------------------
 
   /** Moves the slider to a level (1-100) without telling Home Assistant. */
-  _showLevel(pct) {
+  _showLevel(pct, off = false) {
     this._level = clamp(Math.round(pct), 1, 100);
     this._els.track.style.setProperty('--pct', String(this._level));
     this._els.track.setAttribute('aria-valuenow', String(this._level));
+    this._els.track.setAttribute('aria-valuetext', off ? 'Off' : this._level + '%');
+  }
+
+  _moreInfo(entityId) {
+    this.dispatchEvent(new CustomEvent('hass-more-info', {
+      detail: { entityId }, bubbles: true, composed: true,
+    }));
   }
 
   /** Sends the level to Home Assistant and holds the slider there until confirmed. */
@@ -439,12 +458,16 @@ class HueRoomCard extends HTMLElement {
   _bindVolumeSlider() {
     if (!this._config.media_player) return;
     const { volumeTrack: track, volumeThumb: thumb } = this._els;
-    bindDragSlider({
+    thumb.title = THUMB_TITLE;
+    this._sliders.push(bindDragSlider({
       track, thumb, getValue: () => this._volumeLevel ?? 0,
       preview: value => this._showVolume(value), commit: () => this._commitVolume(),
       reset: () => this._updateVolume(), setDragging: value => { this._volumeDragging = value; },
       isDragging: () => this._volumeDragging, step: KEYBOARD_STEP,
-    });
+      onTap: () => this._moreInfo(this._config.media_player),
+      // End would jump a speaker straight to full volume; Home (0) is safe.
+      jumpKeys: ['Home'],
+    }));
   }
 
   // ---- event handlers (attached once, in _build) -----------------------------------
@@ -491,16 +514,17 @@ class HueRoomCard extends HTMLElement {
     };
   }
 
-  /** Drag the thumb, or use the arrow, Home and End keys. */
+  /** Drag the thumb, use the arrow, Home and End keys, or tap the thumb for more-info. */
   _bindSlider() {
     const { track, thumb } = this._els;
-
-    bindDragSlider({
+    thumb.title = THUMB_TITLE;
+    this._sliders.push(bindDragSlider({
       track, thumb, min: 1, getValue: () => this._level ?? 1,
       preview: value => this._showLevel(value), commit: () => this._commitLevel(),
       reset: () => this._update(), setDragging: value => { this._dragging = value; },
       isDragging: () => this._dragging, step: KEYBOARD_STEP,
-    });
+      onTap: () => this._moreInfo(this._config.entity),
+    }));
   }
 
 }

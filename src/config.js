@@ -12,6 +12,28 @@ function entityList(value, key, domain) {
   return [...new Set(value.map(id => requireEntity(id, domain)))];
 }
 
+// Free-text options. YAML turns `path: 2` or `name: 2024` into numbers, so
+// finite numbers are accepted as text; other types are configuration errors.
+const TEXT_KEYS = ['name', 'icon', 'path', 'dashboard', 'hue_group', 'area', 'color_from', 'color_to'];
+
+function textOption(value, key) {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  throw new Error(key + ' must be text');
+}
+
+function scenePalettes(value) {
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('scene_palettes must map scene entity IDs to two colors');
+  }
+  for (const [id, colors] of Object.entries(value)) {
+    requireEntity(id, 'scene');
+    // Individual colors are validated where they are used, falling back to neutral.
+    if (!Array.isArray(colors)) throw new Error('scene_palettes.' + id + ' must be a list of two colors');
+  }
+  return value;
+}
+
 export function normalizeConfig(config, kind) {
   if (!config || typeof config !== 'object') throw new Error('Card configuration is required');
   const result = { ...config };
@@ -21,6 +43,11 @@ export function normalizeConfig(config, kind) {
     'name', 'icon', 'color_from', 'color_to', 'scene_discovery', 'scene_colors', 'activation_mode']) {
     if (result[key] == null || result[key] === '') delete result[key];
   }
+  for (const key of TEXT_KEYS) {
+    if (result[key] !== undefined) result[key] = textOption(result[key], key);
+  }
+  if (result.scene_palettes == null) delete result.scene_palettes;
+  else result.scene_palettes = scenePalettes(result.scene_palettes);
   requireEntity(result[kind === 'grid' ? 'room' : 'entity'], kind === 'scene' ? 'scene' : 'light');
   if (kind === 'scene' && result.room !== undefined) requireEntity(result.room, 'light');
   if (result.palette_entity !== undefined) requireEntity(result.palette_entity);

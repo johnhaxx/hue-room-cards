@@ -50,7 +50,19 @@ function sameIntegration(entities, devices, first, second) {
   return !a.length || !b.length || a.some(id => b.includes(id));
 }
 
-/** Explicit scene IDs override Hue group matching. */
+const attributesOf = (states, id) => states?.[id]?.attributes ?? {};
+const isHueGroup = (states, id) => attributesOf(states, id).is_hue_group === true;
+// A missing type (older HA or non-Hue metadata) is compatible with anything.
+const typesCompatible = (a, b) => !a || !b || a === b;
+
+/**
+ * Explicit scene IDs override Hue group matching.
+ *
+ * HA's Hue integration marks room and zone lights with is_hue_group and
+ * hue_type, and scenes with group_type. When the configured light is such a
+ * group, bulbs that merely share the room's name, and zones that share a
+ * room's name, are not treated as conflicting rooms.
+ */
 export function sceneIdsForRoom(states, lightId, config = {}, entities = {}, devices = {}) {
   if (config.scene_discovery === 'off') return [];
   if (config.scene_discovery === 'manual') return (config.scenes ?? []).filter(id => states[id]);
@@ -58,20 +70,49 @@ export function sceneIdsForRoom(states, lightId, config = {}, entities = {}, dev
   const room = normalize(config.hue_group ?? states[lightId]?.attributes?.friendly_name);
   if (!room) return [];
   const index = groupIndex(states);
+  const candidates = index.scenes.get(room) ?? [];
+  const ownPlatform = entities?.[lightId]?.platform;
+  if (config.hue_group && ownPlatform && ownPlatform !== 'hue') {
+    return hueGroupScenes(states, candidates, entities, devices);
+  }
+  const ownType = isHueGroup(states, lightId) ? attributesOf(states, lightId).hue_type : undefined;
   const roomLights = (index.lights.get(room) ?? []).filter(id =>
-    sameIntegration(entities, devices, lightId, id));
+    sameIntegration(entities, devices, lightId, id) &&
+    (!isHueGroup(states, lightId) ||
+      (isHueGroup(states, id) && typesCompatible(ownType, attributesOf(states, id).hue_type))));
   // Do not combine two indistinguishable rooms when bridge metadata is missing.
   if (roomLights.some(id => id !== lightId)) return [];
-  return (index.scenes.get(room) ?? []).filter(id =>
+  return candidates.filter(id =>
     sameIntegration(entities, devices, lightId, id) &&
-    (!entities?.[id]?.platform || entities?.[id]?.platform === 'hue'));
+    (!entities?.[id]?.platform || entities?.[id]?.platform === 'hue') &&
+    typesCompatible(ownType, attributesOf(states, id).group_type));
+}
+
+/**
+ * An explicit hue_group on a light that is not a Hue entity (for example a
+ * light group helper). The light cannot identify the bridge, so the scenes
+ * must: all from one bridge and one group type, otherwise nothing is shown.
+ */
+function hueGroupScenes(states, candidates, entities, devices) {
+  const scenes = candidates.filter(id => !entities?.[id]?.platform || entities[id].platform === 'hue');
+  if (!scenes.length) return [];
+  if (scenes.length > 1) {
+    // An unknown first entry must not hide conflicts among the other bridges.
+    const entries = scenes.map(id => configEntries(entities?.[id], devices));
+    if (!entries[0].some(key => entries.every(ids => ids.includes(key)))) return [];
+  }
+  const types = new Set(scenes.map(id => attributesOf(states, id).group_type).filter(Boolean));
+  return types.size > 1 ? [] : scenes;
 }
 
 export function roomLightForScene(states, sceneId, entities = {}, devices = {}) {
   const group = normalize(states[sceneId]?.attributes?.group_name);
   if (!group) return null;
-  const matches = (groupIndex(states).lights.get(group) ?? []).filter(id =>
+  const sceneType = attributesOf(states, sceneId).group_type;
+  let matches = (groupIndex(states).lights.get(group) ?? []).filter(id =>
     sameIntegration(entities, devices, sceneId, id));
+  const groups = matches.filter(id => isHueGroup(states, id));
+  if (groups.length) matches = groups.filter(id => typesCompatible(sceneType, attributesOf(states, id).hue_type));
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -100,7 +141,7 @@ export function sceneDisplayName(states, sceneId, roomName) {
     label = label.slice(prefix.length).trim();
   }
   return String(attributes.name ?? '').trim() || label || full ||
-    sceneId.replace(/^scene\./, '').replaceAll('_', ' ');
+    sceneId.replace(/^scene\./, '').replace(/_/g, ' ');
 }
 
 const paletteProviderCache = new WeakMap();
@@ -153,6 +194,24 @@ export function scenePlayback(states, sceneId) {
     active: 'unknown', companion: false, effects: [] };
 }
 
+/** With the companion, the scene the bridge reports as active; otherwise null. */
+export function activeSceneId(states, sceneIds) {
+  const active = sceneIds.filter(id => {
+    const info = scenePlayback(states, id);
+    return info.companion && (info.active === 'static' || info.active === 'dynamic_palette');
+  });
+  if (active.length <= 1) return active[0] ?? null;
+  return rankByActivation(states, active)[0] ?? active[0];
+}
+
+/** A requested playback mode that cannot be honored without guessing. */
+export class PlaybackUnavailableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'PlaybackUnavailableError';
+  }
+}
+
 /** Never alter a saved Hue scene's autoplay preference. */
 export function recallScene(hass, sceneId, mode = 'follow') {
   const info = scenePlayback(hass.states, sceneId);
@@ -165,5 +224,7 @@ export function recallScene(hass, sceneId, mode = 'follow') {
   if (mode === 'dynamic' && hass.services?.hue?.activate_scene) {
     return hass.callService('hue', 'activate_scene', { entity_id: sceneId, dynamic: true });
   }
-  return Promise.reject(new Error('Explicit playback mode requires the Hue Scene Palette companion'));
+  return Promise.reject(new PlaybackUnavailableError(mode === 'static'
+    ? 'Recalling this dynamic scene as static requires the Hue Scene Palette companion.'
+    : 'Dynamic playback for this scene is not available. Install the Hue Scene Palette companion or update the Hue integration.'));
 }

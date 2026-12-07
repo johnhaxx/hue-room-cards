@@ -53,7 +53,7 @@ try {
   tile.querySelector('ha-card').click();
   await Promise.resolve();
   check(calls.at(-1)[0] === 'scene','Scene service');
-  check(tile.querySelector('ha-card').getAttribute('aria-pressed') === 'true','Selection marker');
+  check(tile.querySelector('ha-card').getAttribute('aria-current') === 'true','Selection marker');
   const neutral = mount('hue-room-card',{entity:'light.example',environment_mode:'off'});
   check(neutral.querySelector('.room-readings').hidden,'Disabled readings');
   check(neutral.querySelector('.shortcuts button') !== null,'No palette dependency');
@@ -96,8 +96,10 @@ try {
   document.body.append(unknown);
   const unknownTrack = unknown.querySelector('.volume-track');
   check(unknownTrack.dataset.unknown==='true' && unknownTrack.getAttribute('aria-valuetext')==='Volume not reported','Unknown volume is not presented as a reported zero');
-  unknownTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'End'}));
-  check(calls.at(-1)[0]==='media_player' && calls.at(-1)[1]==='volume_set' && calls.at(-1)[2].volume_level===1,'Supported off speaker accepts volume set');
+  // Keyboard input is committed on blur or after the commit delay (B2).
+  unknownTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  unknownTrack.dispatchEvent(new FocusEvent('blur'));
+  check(calls.at(-1)[0]==='media_player' && calls.at(-1)[1]==='volume_set' && calls.at(-1)[2].volume_level===.05,'Supported off speaker accepts volume set');
   const fixed = {...hass,states:{...hass.states,'media_player.example':{state:'idle',attributes:{supported_features:0,volume_level:.3}}}};
   room.hass=fixed;
   check(volume.getAttribute('aria-disabled')==='true','Fixed-volume speaker disables slider');
@@ -114,9 +116,13 @@ try {
   pointer(dragTrack,'pointerdown',bounds.left+bounds.width*.9);
   pointer(dragTrack,'pointerup',bounds.left+bounds.width*.9);
   check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='30','Volume track taps do not jump or send commands');
+  const moreInfo = [];
+  room.addEventListener('hass-more-info', event => moreInfo.push(event.detail.entityId));
   pointer(dragThumb,'pointerdown',x+4);
   pointer(dragThumb,'pointerup',x+4);
   check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='30','Volume thumb tap does not change level');
+  check(moreInfo.at(-1)==='media_player.example','B4: volume thumb tap opens speaker more-info');
+  check(moreInfo.length===1,'B4: track taps never open more-info');
   pointer(dragThumb,'pointerdown',x);
   pointer(dragThumb,'pointermove',x+bounds.width*.2);
   check(calls.length===beforeVolumeDrag && dragTrack.getAttribute('aria-valuenow')==='50','Volume drag previews relative movement without sending commands');
@@ -136,6 +142,7 @@ try {
   document.body.append(sleepy);
   const sleepyTrack = sleepy.querySelector('.volume-track');
   sleepyTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  sleepyTrack.dispatchEvent(new FocusEvent('blur'));
   await Promise.resolve();
   sleepy._volumePending.time -= 6000;
   const beforeRoomPower = calls.length;
@@ -152,6 +159,7 @@ try {
   failedVolume.hass=rejected; document.body.append(failedVolume);
   const failedTrack=failedVolume.querySelector('.volume-track');
   failedTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  failedTrack.dispatchEvent(new FocusEvent('blur'));
   await Promise.resolve();
   check(failedTrack.dataset.unknown==='true','Rejected volume request does not become a remembered value');
   const brightnessTrack=room.querySelector('.brightness-track');
@@ -163,6 +171,7 @@ try {
   pointer(brightnessThumb,'pointerdown',lightX);
   pointer(brightnessThumb,'pointerup',lightX);
   check(calls.length===beforeLightDrag,'Brightness thumb tap does not send a command');
+  check(moreInfo.at(-1)==='light.example','B4: brightness thumb tap opens light more-info');
   pointer(brightnessThumb,'pointerdown',lightX);
   pointer(brightnessThumb,'pointermove',lightX+lightBounds.width*.2);
   pointer(brightnessThumb,'pointerup',lightX+lightBounds.width*.2);
@@ -251,7 +260,7 @@ try {
   tile.hass=dynamicState('dynamic_palette');
   const playback=tile.querySelector('.scene-playback');
   check(!playback.hidden && playback.querySelector('ha-icon').getAttribute('icon')==='mdi:pause','Running scene shows pause control');
-  check(tile.querySelector('ha-card').getAttribute('aria-pressed')==='true','Bridge active status selects tile');
+  check(tile.querySelector('ha-card').getAttribute('aria-current')==='true','Bridge active status selects tile');
   const playbackCount=calls.length;
   playback.click();
   await Promise.resolve();
@@ -262,7 +271,7 @@ try {
   await Promise.resolve();
   check(calls.at(-1)[2].mode==='dynamic','Play explicitly recalls dynamic scene');
   tile.hass=dynamicState('inactive');
-  check(tile.querySelector('ha-card').getAttribute('aria-pressed')==='false','Bridge inactive status clears selection');
+  check(!tile.querySelector('ha-card').hasAttribute('aria-current') && !tile.querySelector('ha-card').hasAttribute('aria-pressed'),'Bridge inactive status clears selection');
   tile.hass=hass;
   check(playback.hidden,'Static-only scene hides playback control');
   // Model the native tile's shadow structure and inherited feature height.
@@ -300,6 +309,103 @@ try {
   check(badge.hidden && !tile.querySelector('.scene-playback').hidden,'Dynamic playback takes priority over effect badge');
   tile.hass=hass;
   check(badge.hidden,'Ordinary scenes have no effect indicator');
+
+  // ---- Regression checks for CODE_REVIEW.md fixes ----------------------------------
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // B2: held keys send one brightness call after the commit delay.
+  const keyed = mount('hue-room-card',{entity:'light.example',environment_mode:'off'});
+  const keyedTrack = keyed.querySelector('.brightness-track');
+  const beforeKeys = calls.length;
+  for (let n=0;n<10;n++) keyedTrack.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  check(calls.length===beforeKeys && keyedTrack.getAttribute('aria-valuenow')==='100','B2: key repeat previews without sending');
+  keyed.hass = {...hass};
+  check(keyedTrack.getAttribute('aria-valuenow')==='100','B2: HA updates do not undo unsent keyboard input');
+  await wait(400);
+  check(calls.length===beforeKeys+1 && calls.at(-1)[2].brightness_pct===100,'B2: one brightness call after keys stop');
+  // B4: invisible 44px-wide hit area around the thumb; visuals unchanged.
+  const thumbBefore = getComputedStyle(keyed.querySelector('.brightness-thumb'),'::before');
+  check(thumbBefore.width==='44px' && thumbBefore.height==='38px','B4: thumb hit area is 44 by 38 px');
+  check(getComputedStyle(keyed.querySelector('.brightness-thumb')).width==='24px','B4: visible thumb is still 24px');
+  // B4: the hit area never covers the power switch or shortcuts, in either layout.
+  const full = {...hass,states:{...hass.states,'light.example':{state:'on',attributes:{friendly_name:'Example Room',brightness:255}}}};
+  for (const tablet of [false,true]) {
+    const host = document.createElement('div');
+    host.style.cssText = 'width:420px;position:fixed;top:0;left:0;z-index:9999;background:#000';
+    document.body.append(host);
+    const card = document.createElement('hue-room-card');
+    card.setConfig({entity:'light.example',environment_mode:'off',tablet_layout:tablet,media_player:'media_player.example'});
+    card.hass = full; host.append(card);
+    let covered = false;
+    for (const control of card.querySelectorAll('.power, .shortcuts button')) {
+      const r = control.getBoundingClientRect();
+      for (const [px,py] of [[r.left+2,r.bottom-1],[r.right-2,r.bottom-1],[r.left+r.width/2,r.bottom-1]]) {
+        const hit = document.elementFromPoint(px,py);
+        if (hit && hit.closest('.brightness-thumb, .volume-thumb')) covered = true;
+      }
+    }
+    check(!covered,'B4: thumb hit area leaves neighbouring controls tappable ('+(tablet?'tablet':'standard')+')');
+    host.remove();
+  }
+  // I8: an off light is announced as off (fresh card: no unconfirmed request pending).
+  const spoken = mount('hue-room-card',{entity:'light.example',environment_mode:'off'});
+  const spokenTrack = spoken.querySelector('.brightness-track');
+  spoken.hass = {...hass,states:{...hass.states,'light.example':{state:'off',attributes:{friendly_name:'Example Room'}}}};
+  check(spokenTrack.getAttribute('aria-valuetext')==='Off','I8: brightness reads Off when the light is off');
+  spoken.hass = hass;
+  check(spokenTrack.getAttribute('aria-valuetext')==='50%','I8: brightness reads a percentage when on');
+  // B1: a refused playback request raises a notification instead of failing silently.
+  const noCompanion = {...hass,services:{hue:{activate_scene:{}}},
+    states:{...hass.states,'scene.example':{...hass.states['scene.example'],attributes:{...hass.states['scene.example'].attributes,is_dynamic:true}}}};
+  const notices = [];
+  document.addEventListener('hass-notification', event => notices.push(event.detail.message));
+  const staticTile = mount('hue-scene-card',{entity:'scene.example',room:'light.example',activation_mode:'static'});
+  staticTile.hass = noCompanion;
+  const beforeStatic = calls.length;
+  staticTile.querySelector('ha-card').click();
+  await wait(0);
+  check(calls.length===beforeStatic && notices.length===1 && /companion/.test(notices[0]),'B1: scene tile reports a refused static recall');
+  const staticRoom = mount('hue-room-card',{entity:'light.example',activation_mode:'static',environment_mode:'off'});
+  staticRoom.hass = noCompanion;
+  staticRoom.querySelector('.shortcuts button').click();
+  await wait(0);
+  check(calls.length===beforeStatic && notices.length===2,'B1: room shortcut reports a refused static recall');
+  // B7: grid labels follow a room rename.
+  const unnamed = {...hass,states:{...hass.states,
+    'scene.bright':{state:'unknown',attributes:{friendly_name:'Example Room Bright',group_name:'Example Room'}}}};
+  const labelGrid = mount('hue-scene-grid',{room:'light.example'});
+  labelGrid.hass = unnamed;
+  const labels = () => [...labelGrid.querySelectorAll('.scene-name span')].map(span => span.textContent);
+  check(labels().includes('Bright'),'B7: grid shortens labels by the room name');
+  const renamedRoom = {...unnamed,states:{...unnamed.states,
+    'light.example':{...unnamed.states['light.example'],attributes:{...unnamed.states['light.example'].attributes,friendly_name:'Renamed Room'}},
+    'scene.bright':{state:'unknown',attributes:{friendly_name:'Renamed Room Bright',group_name:'Renamed Room'}},
+    'scene.example':{...unnamed.states['scene.example'],attributes:{...unnamed.states['scene.example'].attributes,group_name:'Renamed Room'}}}};
+  labelGrid.hass = renamedRoom;
+  check(labels().includes('Bright'),'B7: grid labels use the new room name after a rename');
+  // B8: tiles draw a focus ring inside the tile, and the scroller cannot clip it.
+  const focusTile = labelGrid.querySelector('hue-scene-card ha-card');
+  check(/:focus-visible[^}]*outline-offset:\s*-5px/.test(labelGrid.querySelector('hue-scene-card style').textContent),'B8: tile focus ring rule present');
+  focusTile.focus();
+  if (focusTile.matches(':focus-visible')) {
+    check(getComputedStyle(focusTile).outlineStyle==='solid','B8: focused tile shows an outline');
+  }
+  // I1: with the companion, the room background follows the live scene.
+  const twoScenes = {...hass,states:{...hass.states,
+    'scene.newer':{state:'2026-01-02T00:00:00Z',attributes:{name:'Newer',group_name:'Example Room'}},
+    'scene.example':{...hass.states['scene.example'],state:'2025-01-01T00:00:00Z'},
+    'sensor.companion':{state:'2',attributes:{palette_provider:'hue_scene_palette_companion',palette_schema:1,playback_schema:1,
+      palettes:{'scene.example':['#112233','#445566'],'scene.newer':['#aa0000','#00aa00']},
+      scene_playback:{'scene.example':{active:'static',dynamic:false},'scene.newer':{active:'inactive',dynamic:false}}}}}};
+  const liveRoom = mount('hue-room-card',{entity:'light.example',environment_mode:'off'});
+  liveRoom.hass = twoScenes;
+  const visibleLayer = () => [...liveRoom.querySelectorAll('.hue-bg-layer')].find(layer => layer.style.opacity!=='0').style.background;
+  check(/17, 34, 51|#112233/.test(visibleLayer()),'I1: background uses the scene the bridge reports as active');
+  const disconnected = mount('hue-room-card',{entity:'light.example'});
+  const beforeDisconnect=calls.length;
+  disconnected.querySelector('.brightness-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+  disconnected.remove();
+  await new Promise(resolve=>setTimeout(resolve,350));
+  check(calls.length===beforeDisconnect,'Removing a card discards unsent keyboard input');
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:true,checks})});
 } catch(error) {
   await fetch('/result',{method:'POST',body:JSON.stringify({ok:false,error:String(error),checks})});

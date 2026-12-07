@@ -1,49 +1,30 @@
-# Independent review candidate
+# Review candidate after independent review
 
-Unpublished source snapshot. The candidate is not yet installed in the live dashboard.
-
-## Verification, December 6, 2026
-
-- 31 Node tests and 78 headless Firefox checks passed.
-- npm audit reported zero known dependency vulnerabilities.
-- Build: 61.6 KB, one JavaScript module, esbuild pinned in the lockfile.
-- Synthetic logic benchmark (30 rooms, 600 scenes, 4000 other entities, 100 snapshots):
-  median 3.19 ms, p95 4.08 ms. Not a rendering/device benchmark.
-- Earlier development builds were tested by the owner in the live dashboard.
-
-## Changes during review
-
-- Shared drag and CSS implementation for brightness/volume.
-- Drag cancellation, keyboard input, pending refresh timers, stale failed light commands.
-- Refresh room name and group associations from current HA state.
-- Guard asynchronous scene selection against reconfiguration.
-- Normal recall for non-dynamic scenes; optional companion required for explicit
-  static recall of dynamic scenes.
-- Reset light-scroll lifecycle state on reconfiguration.
+Unpublished. Independent review implemented B1–B9 and I1, I2, I8, with
+additional cancellation and bridge-disambiguation safeguards.
 
 ## Reproduce
-
     npm ci
     npm run check
     npm run benchmark
     npm audit
 
-## Review priorities / known limitations
+December 6, 2026: independently reproduced 52 Node tests and 97 browser checks
+on the submitted archive. After additional safeguards, 55 Node tests and 98
+browser checks passed. The submitted archive benchmark was 3.35 ms median,
+4.14 ms p95 (30 rooms, 600 scenes, 4000 other entities); not a rendering benchmark.
+npm audit reported zero known vulnerabilities.
 
-- HA state/registry snapshot identity assumptions and duplicate group names.
-- Native tile compact styling depends on frontend shadow DOM structure; can be disabled.
-- Timers, overlapping service calls, scene-selection heuristics, unknown speaker
-  volume (last request is not a confirmed reading), reconfiguration and disconnection.
-- Real mobile touch gestures, keyboard and screen-reader access, theme contrast,
-  narrow layouts, actual HA visual editor save/reopen and clean installation.
-- Browser smoke tests simulate HA states and services; they are not live hardware tests.
-- The companion publishes a versioned attribute map; inspect compatibility and visibility
-  of its scene metadata for restricted HA users.
-- No household-specific configuration is required; examples use generic entities.
+Changes following the independent review:
+- Cancel unsent input on disconnection/reconfiguration; cancel stale pointer gestures.
+- Reset pending values when reconfiguring a room.
+- Require a provably common bridge for multi-scene explicit group overrides.
+- Never associate a scene with a known incompatible group type.
 
-## Publication gates
+Drag-only behavior is preserved; tapping a thumb opens native more-info.
+Track taps do nothing. Live touch, visual editor save/reopen, older browsers,
+theme contrast, and clean HACS installation remain to be tested.
 
-Choose a license and real repository owner; add support links, release workflow,
-sanitized screenshots, and validate with current Marketplace/HACS checks.
-The built module is included in the review archive, but a public repository must
-ship the matching release asset or tracked dist module. No public release yet.
+The stated HA 2026.1 frontend minimum is provisional: actual HA frontend testing
+has only been done on 2026.12.0. CI workflows are not yet run on GitHub.
+See RELEASING.md for license, repository identity, screenshots and packaging gates.

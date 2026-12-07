@@ -52,6 +52,21 @@ const helpers = {
   color_to: 'Optional six-digit hex color, such as #abcdef.',
 };
 
+// HA's form shows schema defaults for booleans and numbers (as placeholders),
+// but an unset dropdown is rendered blank. State the default in its helper.
+const selectDefaults = {
+  scene_discovery: 'Automatic',
+  scene_colors: 'Automatic / configured',
+  activation_mode: 'Follow Hue preference',
+  environment_mode: 'Automatic in detail layout, otherwise Disabled',
+};
+
+export function fieldHelper(name) {
+  const text = helpers[name];
+  const fallback = selectDefaults[name] && 'Default: ' + selectDefaults[name] + '.';
+  return [text, fallback].filter(Boolean).join(' ') || undefined;
+}
+
 function playbackFields(room = false) {
   return [
     select('activation_mode', [['follow','Follow Hue preference'], ['dynamic','Always dynamic'], ['static','Always static']], 'follow'),
@@ -112,7 +127,7 @@ export function cardConfigForm(kind) {
   return {
     schema,
     computeLabel: field => labels[field.name],
-    computeHelper: field => helpers[field.name],
+    computeHelper: field => fieldHelper(field.name),
   };
 }
 

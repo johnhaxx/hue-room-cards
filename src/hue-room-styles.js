@@ -25,7 +25,10 @@ export const ROOM_CARD_CSS = `
 /* Two stacked layers; the card crossfades between them when the background changes. */
 .hue-room .hue-bg-layer {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   pointer-events: none;
   transition: opacity .9s ease-in-out;
 }
@@ -131,6 +134,23 @@ export const ROOM_CARD_CSS = `
   touch-action: none;
   cursor: grab;
 }
+/*
+ * Invisible touch target around the 24px thumb: 44px wide, and only as tall
+ * as the gaps around the track allow, so it never covers neighbouring controls.
+ * The track itself still ignores taps.
+ */
+.hue-room .brightness-thumb::before,
+.hue-room .volume-thumb::before {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  bottom: -7px;
+  left: -10px;
+}
+/* The compact head row overlaps the thumb's top pixel: start below it, extend downward. */
+.hue-room--tablet .brightness-thumb::before,
+.hue-room--tablet .volume-thumb::before { top: 1px; bottom: -2px; }
 
 .hue-room .brightness-track { --pct: 1; margin-top: 12px; }
 

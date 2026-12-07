@@ -1,0 +1,22 @@
+# Changelog
+
+## Unreleased
+
+### Fixed
+- Refused playback requests (static recall of a dynamic scene without the companion, or dynamic playback without any capable service) now show a Home Assistant notification instead of failing silently.
+- Holding an arrow key on a slider no longer floods the Hue bridge: keyboard changes preview immediately and are sent once, 300 ms after the last key or on blur.
+- The volume slider no longer jumps to 100% on End.
+- Automatic scene discovery works for single-bulb rooms whose bulb shares the room's name, and for rooms and zones with the same name (uses HA's `is_hue_group`, `hue_type` and `group_type` attributes).
+- Scene grid labels follow a room rename.
+- Scene tiles show a keyboard focus ring that the scroller cannot clip; the active tile uses `aria-current` instead of `aria-pressed`.
+- Option types are validated: `path: 2` and `name: 2024` are accepted as text; objects, lists and booleans in text options, and malformed `scene_palettes`, are reported as configuration errors.
+- The bundle targets ES2019 and avoids newer built-ins and the CSS `inset` shorthand, so it loads on older wall tablets.
+
+### Added
+- Tapping a slider thumb without dragging opens the entity's more-info dialog: a single-pointer alternative to dragging. Track taps still do nothing.
+- An invisible, larger touch target around each slider thumb (44 px wide), sized so it never covers neighbouring controls.
+- Dropdowns in the visual editor state their default in the helper text.
+- With the companion, the room background follows the scene the bridge reports as active.
+- `hue_group` can point a non-Hue light (for example a light group helper) at a Hue group's scenes.
+- Screen readers announce an off light's brightness as "Off".
+- CI, release and Dependabot workflows; HACS installation documentation.
