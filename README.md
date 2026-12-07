@@ -1,5 +1,7 @@
 # Hue Room Cards
 
+<img src="assets/brand/icon.png" width="96" alt="Hue Room Cards project icon">
+
 A set of dashboard cards for Home Assistant, designed around Hue rooms and scenes:
 
 - **Hue room card**: room power, brightness, optional speaker volume, temperature and humidity, and recent scene shortcuts on a background that takes the colors of the room's scene.
@@ -7,18 +9,18 @@ A set of dashboard cards for Home Assistant, designed around Hue rooms and scene
 - **Hue scene card**: a single scene tile.
 - **Hue light scroll**: a two-row scrolling container for ordinary Lovelace cards.
 
-The cards work with Home Assistant's built-in Philips Hue integration. No bridge credentials or extra connections are needed. The optional [Hue Scene Palette](#scene-colors) companion integration adds real scene colors, live playback status, and explicit static recall.
+The cards work with Home Assistant's built-in Philips Hue integration. No bridge credentials or extra connections are needed. The optional [Hue Scene Palette](https://github.com/johnhaxx/hue-scene-palette) companion integration adds real scene colors, live playback status, and explicit static recall.
 
-> **Status:** pre-release. Earlier builds were tested in a live Home Assistant dashboard with a Hue Bridge Pro. This version has automated verification only (see [Development](#development)).
+> **Status:** pre-release; no public release yet. Earlier builds were tested in a live Home Assistant dashboard with a Hue Bridge Pro. The reviewed build is deployed on a private preview dashboard; live-device verification is ongoing (see [Development](#development)).
+
+This is an independent community project, not affiliated with Philips Hue or Home Assistant.
 
 ## Installation
 
-### HACS (custom repository)
+### Home Assistant Marketplace / HACS (custom repository)
 
-<!-- TODO before release: replace <REPOSITORY_URL> with the public repository URL. -->
-
-1. In HACS, open the menu and choose **Custom repositories**.
-2. Add `<REPOSITORY_URL>` with the category **Dashboard**.
+1. Open **Settings → Marketplace** (Home Assistant 2026.11+) or HACS on older versions, and open the custom repositories menu.
+2. Add `https://github.com/johnhaxx/hue-room-cards` with the category **Dashboard**.
 3. Install **Hue Room Cards**, then reload the browser.
 
 HACS registers the dashboard resource automatically for storage-mode dashboards; for YAML-mode dashboards add the resource as described under Manual.
