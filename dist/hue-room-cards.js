@@ -215,6 +215,16 @@ var ROOM_CARD_CSS = `
   color: #f2f2f2;
 }
 
+/* Fade the background as a group, independently of the crossfade and controls. */
+.hue-room .hue-background {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
 /* Two stacked layers; the card crossfades between them when the background changes. */
 .hue-room .hue-bg-layer {
   position: absolute;
@@ -726,7 +736,7 @@ function scenePalettes(value) {
   return value;
 }
 function normalizeConfig(config, kind) {
-  var _a, _b, _c, _d, _e, _f, _g;
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   const result = { ...config };
   for (const key of [
@@ -774,13 +784,18 @@ function normalizeConfig(config, kind) {
     result.environment = entityList((_d = result.environment) != null ? _d : [], "environment");
     result.additional_power_entities = entityList((_e = result.additional_power_entities) != null ? _e : [], "additional_power_entities", "light");
     if (result.media_player !== void 0) requireEntity(result.media_player, "media_player");
-    (_f = result.shortcuts) != null ? _f : result.shortcuts = 3;
+    if (result.background_opacity === "") delete result.background_opacity;
+    (_f = result.background_opacity) != null ? _f : result.background_opacity = 100;
+    if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
+      throw new Error("background_opacity must be an integer between 0 and 100");
+    }
+    (_g = result.shortcuts) != null ? _g : result.shortcuts = 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error("shortcuts must be an integer between 0 and 6");
     }
   }
   if (kind === "grid") {
-    (_g = result.columns) != null ? _g : result.columns = 3;
+    (_h = result.columns) != null ? _h : result.columns = 3;
     if (!Number.isInteger(result.columns) || result.columns < 1 || result.columns > 8) {
       throw new Error("columns must be an integer between 1 and 8");
     }
@@ -824,6 +839,7 @@ var labels = {
   icon: "Icon",
   detail: "Detail layout",
   tablet_layout: "Compact tablet layout",
+  background_opacity: "Background opacity",
   shortcuts: "Recent scene shortcuts",
   hue_group: "Hue group name override",
   scene_discovery: "Scene discovery mode",
@@ -851,6 +867,7 @@ var helpers = {
   activation_mode: "Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.",
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
+  background_opacity: "0% uses the neutral card base; 100% preserves the original background. Controls stay fully visible.",
   hue_group: "Only needed if the Hue group name differs from the light group name.",
   scene_discovery: "Automatic uses Hue group matching; manual uses the selected scenes only.",
   scenes: "Select scenes for manual discovery. An empty manual selection shows no scenes.",
@@ -908,6 +925,13 @@ function cardConfigForm(kind) {
         toggle("detail"),
         toggle("tablet_layout"),
         number("shortcuts", 0, 6, 3),
+        { name: "background_opacity", default: 100, selector: { number: {
+          min: 0,
+          max: 100,
+          step: 1,
+          mode: "slider",
+          unit_of_measurement: "%"
+        } } },
         entity("additional_power_entities", "light", false, true),
         entity("media_player", "media_player")
       ]),
@@ -1124,8 +1148,10 @@ var HueRoomCard = class extends HTMLElement {
     this.innerHTML = `
       <ha-card class="hue-room${tablet ? " hue-room--tablet" : ""}">
         <style>${ROOM_CARD_CSS}</style>
-        <div class="hue-bg-layer"></div>
-        <div class="hue-bg-layer" style="opacity:0"></div>
+        <div class="hue-background" aria-hidden="true">
+          <div class="hue-bg-layer"></div>
+          <div class="hue-bg-layer" style="opacity:0"></div>
+        </div>
         <div class="body">
           <div class="head">
             <div class="name"><ha-icon></ha-icon><span></span></div>
@@ -1146,6 +1172,7 @@ var HueRoomCard = class extends HTMLElement {
         </div>
       </ha-card>`;
     const find = (selector) => this.querySelector(selector);
+    find(".hue-background").style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll(".hue-bg-layer")],
       name: find(".name"),

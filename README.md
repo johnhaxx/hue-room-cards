@@ -70,6 +70,9 @@ entity: light.example_room
 | `additional_power_entities` | Additional lights controlled by the power button |
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
+| `background_opacity` | Background strength, 0–100% (default: 100) |
+
+Adjust Background opacity in the visual editor to soften the background without fading controls. At 0%, the card uses its neutral base.
 
 ### Environmental readings
 

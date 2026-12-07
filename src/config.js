@@ -67,6 +67,12 @@ export function normalizeConfig(config, kind) {
     result.environment = entityList(result.environment ?? [], 'environment');
     result.additional_power_entities = entityList(result.additional_power_entities ?? [], 'additional_power_entities', 'light');
     if (result.media_player !== undefined) requireEntity(result.media_player, 'media_player');
+    // A cleared optional slider uses the original full-strength background.
+    if (result.background_opacity === '') delete result.background_opacity;
+    result.background_opacity ??= 100;
+    if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
+      throw new Error('background_opacity must be an integer between 0 and 100');
+    }
     result.shortcuts ??= 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error('shortcuts must be an integer between 0 and 6');

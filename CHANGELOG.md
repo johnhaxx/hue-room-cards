@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Per-room background opacity slider (0–100%), keeping controls fully visible and the original appearance by default.
+
 ## 0.1.0-beta.1
 
 ### Fixed

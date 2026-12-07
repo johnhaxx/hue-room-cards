@@ -13,6 +13,7 @@
  *   additional_power_entities  optional lights included in power only, not dimming/scenes
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
+ *   background_opacity  0-100; strength of background over the neutral base (default 100)
  *
  * How it works: the DOM is built once (_build). After that, every Home
  * Assistant update only adjusts what changed (_update). Taps and drags update
@@ -140,8 +141,10 @@ class HueRoomCard extends HTMLElement {
     this.innerHTML = `
       <ha-card class="hue-room${tablet ? ' hue-room--tablet' : ''}">
         <style>${ROOM_CARD_CSS}</style>
-        <div class="hue-bg-layer"></div>
-        <div class="hue-bg-layer" style="opacity:0"></div>
+        <div class="hue-background" aria-hidden="true">
+          <div class="hue-bg-layer"></div>
+          <div class="hue-bg-layer" style="opacity:0"></div>
+        </div>
         <div class="body">
           <div class="head">
             <div class="name"><ha-icon></ha-icon><span></span></div>
@@ -163,6 +166,7 @@ class HueRoomCard extends HTMLElement {
       </ha-card>`;
 
     const find = selector => this.querySelector(selector);
+    find('.hue-background').style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll('.hue-bg-layer')],
       name: find('.name'),

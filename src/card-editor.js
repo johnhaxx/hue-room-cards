@@ -21,6 +21,7 @@ const section = (name, title, schema) => ({
 const labels = {
   entity: 'Entity', room: 'Room light group', name: 'Display name', icon: 'Icon',
   detail: 'Detail layout', tablet_layout: 'Compact tablet layout',
+  background_opacity: 'Background opacity',
   shortcuts: 'Recent scene shortcuts', hue_group: 'Hue group name override',
   scene_discovery: 'Scene discovery mode', scenes: 'Explicit scene entities', additional_power_entities: 'Additional lights for power control',
   media_player: 'Speaker or media player', path: 'Navigation path', dashboard: 'Dashboard URL path',
@@ -36,6 +37,7 @@ const helpers = {
   activation_mode: 'Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.',
   show_playback: 'Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.',
   detail: 'Show the simplified room layout without scene shortcuts or navigation.',
+  background_opacity: '0% uses the neutral card base; 100% preserves the original background. Controls stay fully visible.',
   hue_group: 'Only needed if the Hue group name differs from the light group name.',
   scene_discovery: 'Automatic uses Hue group matching; manual uses the selected scenes only.',
   scenes: 'Select scenes for manual discovery. An empty manual selection shows no scenes.',
@@ -96,6 +98,9 @@ export function cardConfigForm(kind) {
       entity('entity', 'light', true), text('name'), { name: 'icon', selector: { icon: {} } },
       section('layout_options', 'Layout and controls', [
         toggle('detail'), toggle('tablet_layout'), number('shortcuts', 0, 6, 3),
+        { name: 'background_opacity', default: 100, selector: { number: {
+          min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
+        } } },
         entity('additional_power_entities', 'light', false, true), entity('media_player', 'media_player'),
       ]),
       section('environment_options', 'Temperature and humidity', [

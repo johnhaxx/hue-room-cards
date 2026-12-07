@@ -400,6 +400,45 @@ try {
   liveRoom.hass = twoScenes;
   const visibleLayer = () => [...liveRoom.querySelectorAll('.hue-bg-layer')].find(layer => layer.style.opacity!=='0').style.background;
   check(/17, 34, 51|#112233/.test(visibleLayer()),'I1: background uses the scene the bridge reports as active');
+  // Background opacity affects the two-layer group, never the controls.
+  const opacityConfig = {entity:'light.example',palette_entity:'sensor.palette'};
+  const defaultRoom = mount('hue-room-card',opacityConfig);
+  const opaqueRoom = mount('hue-room-card',{...opacityConfig,background_opacity:100});
+  const fadedRoom = mount('hue-room-card',{...opacityConfig,background_opacity:35});
+  const bg = card => card.querySelector('.hue-background');
+  const background = card => [...bg(card).querySelectorAll('.hue-bg-layer')]
+    .find(layer=>layer.style.opacity!=='0').style.background;
+  check(bg(defaultRoom).style.opacity==='1' && bg(opaqueRoom).style.opacity==='1' &&
+    background(defaultRoom)===background(opaqueRoom),'Opacity default preserves original background');
+  check(bg(fadedRoom).style.opacity==='0.35' && background(fadedRoom)===background(defaultRoom),
+    'Opacity attenuates the background without changing its gradient');
+  check(!bg(fadedRoom).contains(fadedRoom.querySelector('.body')) &&
+    getComputedStyle(fadedRoom.querySelector('.body')).opacity==='1' &&
+    getComputedStyle(fadedRoom.querySelector('ha-card')).opacity==='1',
+    'Opacity leaves text and controls fully opaque');
+  check(getComputedStyle(bg(fadedRoom)).pointerEvents==='none','Background does not intercept controls');
+  const beforeFade = background(fadedRoom);
+  fadedRoom.hass = {...hass,states:{...hass.states,'light.example':{...hass.states['light.example'],
+    attributes:{...hass.states['light.example'].attributes,brightness:200}}}};
+  check(bg(fadedRoom).style.opacity==='0.35' && background(fadedRoom)!==beforeFade &&
+    [...bg(fadedRoom).children].map(x=>x.style.opacity).sort().join(',')==='0,1',
+    'Brightness crossfade keeps group opacity separate from layer opacity');
+  fadedRoom.setConfig({...opacityConfig,background_opacity:0});
+  check(bg(fadedRoom).style.opacity==='0','Zero opacity reveals the neutral base');
+  fadedRoom.setConfig({...opacityConfig,background_opacity:80,tablet_layout:true});
+  check(bg(fadedRoom).style.opacity==='0.8' && fadedRoom.querySelector('.hue-room--tablet'),
+    'Changing opacity rebuilds correctly in tablet layout');
+  fadedRoom.setConfig({...opacityConfig,background_opacity:25,detail:true});
+  check(bg(fadedRoom).style.opacity==='0.25' && /52, 54, 59|#34363b/.test(background(fadedRoom)),
+    'Detail layout uses the same background opacity');
+  fadedRoom.setConfig({...opacityConfig,background_opacity:60});
+  fadedRoom.hass = {...hass,states:{...hass.states,'light.example':{...hass.states['light.example'],state:'off'}}};
+  check(bg(fadedRoom).style.opacity==='0.6' && /55, 57, 59|#37393b/.test(background(fadedRoom)),
+    'Off-state background respects opacity');
+  fadedRoom.setConfig(opacityConfig);
+  check(bg(fadedRoom).style.opacity==='1','Removing opacity restores default');
+  [defaultRoom,opaqueRoom,fadedRoom].forEach(card=>card.remove());
+
   const disconnected = mount('hue-room-card',{entity:'light.example'});
   const beforeDisconnect=calls.length;
   disconnected.querySelector('.brightness-track').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));

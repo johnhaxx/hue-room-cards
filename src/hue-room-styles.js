@@ -22,6 +22,16 @@ export const ROOM_CARD_CSS = `
   color: #f2f2f2;
 }
 
+/* Fade the background as a group, independently of the crossfade and controls. */
+.hue-room .hue-background {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
 /* Two stacked layers; the card crossfades between them when the background changes. */
 .hue-room .hue-bg-layer {
   position: absolute;

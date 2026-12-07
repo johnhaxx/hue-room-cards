@@ -27,6 +27,16 @@ test('room editor offers native selectors for every major feature', () => {
   }
   assert.equal(new Set(Object.keys(byName)).size,fields(form.schema).length);
 });
+test('background opacity uses an optional percentage slider on room cards only', () => {
+  const form = cardConfigForm('room');
+  const field = fields(form.schema).find(x => x.name === 'background_opacity');
+  assert.equal(field.default, 100);
+  assert.deepEqual(field.selector.number, {min:0,max:100,step:1,mode:'slider',unit_of_measurement:'%'});
+  assert.equal(form.computeLabel(field), 'Background opacity');
+  for (const kind of ['grid','scene']) {
+    assert.ok(!fields(cardConfigForm(kind).schema).some(x => x.name === field.name));
+  }
+});
 test('grid and single scene editors have correct required entities', () => {
   const grid = fields(cardConfigForm('grid').schema);
   const single = fields(cardConfigForm('scene').schema);
