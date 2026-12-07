@@ -1,8 +1,8 @@
 name: Release
 
 # Publishing a GitHub release (tag vX.Y.Z) builds the bundle and attaches it.
-# HACS installs dist/hue-room-cards.js from the release asset, because dist/
-# is not tracked in git.
+# The checked-in bundle supports Marketplace discovery; the release asset
+# is rebuilt and tested before it is attached.
 on:
   release:
     types: [published]
@@ -35,7 +35,7 @@ jobs:
         with:
           firefox-version: latest-esr
       - run: firefox --version
-      - run: python3 tests/browser-smoke.py
+      - run: npm run test:browser
       - name: Attach bundle to the release
         env:
           GH_TOKEN: ${{ github.token }}

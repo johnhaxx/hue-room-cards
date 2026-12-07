@@ -47,7 +47,10 @@ The cards work without the companion using neutral or manually configured colors
 
 Room and scene cards support Home Assistant's visual configuration editor.
 
-<img src="assets/screenshots/visual-editor.jpg" width="320" alt="Visual editor">
+<p>
+  <img src="assets/screenshots/visual-editor.jpg" width="320" alt="Visual editor">
+  <img src="assets/screenshots/editor-layout.jpg" width="320" alt="Layout controls with background opacity, scene color opacity and glass effect">
+</p>
 
 ### Room card
 
