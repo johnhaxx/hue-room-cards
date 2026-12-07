@@ -22,6 +22,14 @@ export const ROOM_CARD_CSS = `
   color: #f2f2f2;
 }
 
+/* Optional glass surface. Tint and shadow remain useful without blur support. */
+.hue-room.hue-room--glass {
+  --ha-card-backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: var(--ha-card-backdrop-filter);
+  backdrop-filter: var(--ha-card-backdrop-filter);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 4px 14px rgba(0,0,0,.20);
+}
+
 /* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
   background: #252729;

@@ -453,6 +453,25 @@ try {
     getComputedStyle(surface).getPropertyValue('--ha-card-background').trim()==='transparent' &&
     bg(fadedRoom).style.opacity==='0.07',
     'Mixed card versions cannot restore an opaque surface');
+  for (const opacity of [0,7,50,100]) {
+    fadedRoom.setConfig({...opacityConfig,background_opacity:opacity,glass_effect:true});
+    const glassCard = fadedRoom.querySelector('ha-card');
+    const style = getComputedStyle(glassCard);
+    check(glassCard.classList.contains('hue-room--glass') &&
+      style.backgroundColor==='rgba(28, 32, 36, 0.22)' &&
+      style.getPropertyValue('--ha-card-backdrop-filter').includes('blur(12px)') &&
+      style.boxShadow!=='none' &&
+      Number(bg(fadedRoom).style.opacity)===opacity/100,
+      'Glass surface remains independently visible at '+opacity+'% background opacity');
+    check(getComputedStyle(fadedRoom.querySelector('.body')).opacity==='1' &&
+      style.opacity==='1' && getComputedStyle(bg(fadedRoom)).pointerEvents==='none',
+      'Glass leaves controls opaque and interactive at '+opacity+'%');
+  }
+  fadedRoom.setConfig({...opacityConfig,background_opacity:0,glass_effect:false});
+  check(!fadedRoom.querySelector('ha-card').classList.contains('hue-room--glass') &&
+    getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundColor==='rgba(0, 0, 0, 0)' &&
+    getComputedStyle(fadedRoom.querySelector('ha-card')).getPropertyValue('--ha-card-backdrop-filter').trim()==='',
+    'Disabling glass restores complete transparency without residual blur');
   legacyStyle.remove();
   [defaultRoom,opaqueRoom,fadedRoom].forEach(card=>card.remove());
 

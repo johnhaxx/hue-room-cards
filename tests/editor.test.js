@@ -37,6 +37,16 @@ test('background opacity uses an optional percentage slider on room cards only',
     assert.ok(!fields(cardConfigForm(kind).schema).some(x => x.name === field.name));
   }
 });
+test('glass effect is an optional room-only toggle', () => {
+  const form = cardConfigForm('room');
+  const field = fields(form.schema).find(x => x.name === 'glass_effect');
+  assert.equal(field.default, false);
+  assert.deepEqual(field.selector, {boolean:{}});
+  assert.equal(form.computeLabel(field), 'Glass effect');
+  for (const kind of ['grid','scene']) {
+    assert.ok(!fields(cardConfigForm(kind).schema).some(x => x.name === field.name));
+  }
+});
 test('grid and single scene editors have correct required entities', () => {
   const grid = fields(cardConfigForm('grid').schema);
   const single = fields(cardConfigForm('scene').schema);

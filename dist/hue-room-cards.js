@@ -215,6 +215,14 @@ var ROOM_CARD_CSS = `
   color: #f2f2f2;
 }
 
+/* Optional glass surface. Tint and shadow remain useful without blur support. */
+.hue-room.hue-room--glass {
+  --ha-card-backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: var(--ha-card-backdrop-filter);
+  backdrop-filter: var(--ha-card-backdrop-filter);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 4px 14px rgba(0,0,0,.20);
+}
+
 /* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
   background: #252729;
@@ -737,7 +745,7 @@ function scenePalettes(value) {
   return value;
 }
 function normalizeConfig(config, kind) {
-  var _a, _b, _c, _d, _e, _f, _g, _h;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   const result = { ...config };
   for (const key of [
@@ -790,13 +798,16 @@ function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
       throw new Error("background_opacity must be an integer between 0 and 100");
     }
-    (_g = result.shortcuts) != null ? _g : result.shortcuts = 3;
+    if (result.glass_effect === "") delete result.glass_effect;
+    (_g = result.glass_effect) != null ? _g : result.glass_effect = false;
+    if (typeof result.glass_effect !== "boolean") throw new Error("glass_effect must be a boolean");
+    (_h = result.shortcuts) != null ? _h : result.shortcuts = 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error("shortcuts must be an integer between 0 and 6");
     }
   }
   if (kind === "grid") {
-    (_h = result.columns) != null ? _h : result.columns = 3;
+    (_i = result.columns) != null ? _i : result.columns = 3;
     if (!Number.isInteger(result.columns) || result.columns < 1 || result.columns > 8) {
       throw new Error("columns must be an integer between 1 and 8");
     }
@@ -841,6 +852,7 @@ var labels = {
   detail: "Detail layout",
   tablet_layout: "Compact tablet layout",
   background_opacity: "Background opacity",
+  glass_effect: "Glass effect",
   shortcuts: "Recent scene shortcuts",
   hue_group: "Hue group name override",
   scene_discovery: "Scene discovery mode",
@@ -868,7 +880,8 @@ var helpers = {
   activation_mode: "Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.",
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
-  background_opacity: "0% reveals the dashboard behind the card; 100% preserves the original background. Controls stay fully visible.",
+  background_opacity: "0% reveals the dashboard; 100% preserves the original background. Controls stay visible. Glass effect adds a separate translucent surface.",
+  glass_effect: "Adds a subtle frosted surface and shadow, most visible at low background opacity.",
   hue_group: "Only needed if the Hue group name differs from the light group name.",
   scene_discovery: "Automatic uses Hue group matching; manual uses the selected scenes only.",
   scenes: "Select scenes for manual discovery. An empty manual selection shows no scenes.",
@@ -933,6 +946,7 @@ function cardConfigForm(kind) {
           mode: "slider",
           unit_of_measurement: "%"
         } } },
+        toggle("glass_effect"),
         entity("additional_power_entities", "light", false, true),
         entity("media_player", "media_player")
       ]),
@@ -1145,9 +1159,9 @@ var HueRoomCard = class extends HTMLElement {
   }
   /** Creates the DOM and event handlers. Runs once per config. */
   _build() {
-    const { name, icon, tablet_layout: tablet } = this._config;
+    const { name, icon, tablet_layout: tablet, glass_effect: glass } = this._config;
     this.innerHTML = `
-      <ha-card class="hue-room${tablet ? " hue-room--tablet" : ""}">
+      <ha-card class="hue-room${tablet ? " hue-room--tablet" : ""}${glass ? " hue-room--glass" : ""}">
         <style>${ROOM_CARD_CSS}</style>
         <div class="hue-background" aria-hidden="true">
           <div class="hue-bg-layer"></div>
@@ -1174,8 +1188,9 @@ var HueRoomCard = class extends HTMLElement {
       </ha-card>`;
     const find = (selector) => this.querySelector(selector);
     const surface = find("ha-card");
-    surface.style.background = "transparent";
-    surface.style.setProperty("--ha-card-background", "transparent");
+    const surfaceColor = glass ? "rgba(28, 32, 36, 0.22)" : "transparent";
+    surface.style.background = surfaceColor;
+    surface.style.setProperty("--ha-card-background", surfaceColor);
     find(".hue-background").style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll(".hue-bg-layer")],

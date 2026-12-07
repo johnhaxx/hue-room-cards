@@ -13,7 +13,8 @@
  *   additional_power_entities  optional lights included in power only, not dimming/scenes
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
- *   background_opacity  0-100; opacity of the entire background (default 100)
+ *   background_opacity  0-100; opacity of the room background (default 100)
+ *   glass_effect   true = optional frosted surface behind the room background
  *
  * How it works: the DOM is built once (_build). After that, every Home
  * Assistant update only adjusts what changed (_update). Taps and drags update
@@ -136,10 +137,10 @@ class HueRoomCard extends HTMLElement {
 
   /** Creates the DOM and event handlers. Runs once per config. */
   _build() {
-    const { name, icon, tablet_layout: tablet } = this._config;
+    const { name, icon, tablet_layout: tablet, glass_effect: glass } = this._config;
 
     this.innerHTML = `
-      <ha-card class="hue-room${tablet ? ' hue-room--tablet' : ''}">
+      <ha-card class="hue-room${tablet ? ' hue-room--tablet' : ''}${glass ? ' hue-room--glass' : ''}">
         <style>${ROOM_CARD_CSS}</style>
         <div class="hue-background" aria-hidden="true">
           <div class="hue-bg-layer"></div>
@@ -170,8 +171,11 @@ class HueRoomCard extends HTMLElement {
     // stylesheet. Set the surface locally so their opaque backgrounds cannot
     // win by stylesheet order. HA also uses this variable in its shadow host.
     const surface = find('ha-card');
-    surface.style.background = 'transparent';
-    surface.style.setProperty('--ha-card-background', 'transparent');
+    // The glass tint is independent of scene/background opacity, so the card
+    // still has a visible surface when the room background is fully faded.
+    const surfaceColor = glass ? 'rgba(28, 32, 36, 0.22)' : 'transparent';
+    surface.style.background = surfaceColor;
+    surface.style.setProperty('--ha-card-background', surfaceColor);
     find('.hue-background').style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll('.hue-bg-layer')],

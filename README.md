@@ -71,8 +71,9 @@ entity: light.example_room
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
 | `background_opacity` | Background transparency, whole number 0–100% (default: 100) |
+| `glass_effect` | Frosted glass surface (default: false) |
 
-Adjust Background opacity in the visual editor to reveal the dashboard wallpaper without fading controls. At 0%, the background is transparent.
+Adjust Background opacity in the visual editor to reveal the dashboard wallpaper without fading controls. At 0%, the background is transparent unless Glass effect is enabled. Glass effect keeps a subtle tinted, blurred surface with a soft shadow.
 
 ### Environmental readings
 

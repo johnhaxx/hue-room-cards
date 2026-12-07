@@ -73,6 +73,9 @@ export function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.background_opacity) || result.background_opacity < 0 || result.background_opacity > 100) {
       throw new Error('background_opacity must be an integer between 0 and 100');
     }
+    if (result.glass_effect === '') delete result.glass_effect;
+    result.glass_effect ??= false;
+    if (typeof result.glass_effect !== 'boolean') throw new Error('glass_effect must be a boolean');
     result.shortcuts ??= 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error('shortcuts must be an integer between 0 and 6');

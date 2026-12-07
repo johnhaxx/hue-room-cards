@@ -20,3 +20,15 @@ test('background opacity rejects invalid percentages and types', () => {
     assert.throws(()=>normalizeConfig({...base,background_opacity:value},'room'),/background_opacity/);
   }
 });
+
+test('glass effect defaults to off, including cleared optional fields', () => {
+  for (const value of [undefined, null, '', false]) {
+    assert.equal(normalizeConfig({...base,glass_effect:value},'room').glass_effect,false);
+  }
+  assert.equal(normalizeConfig({...base,glass_effect:true,background_opacity:0},'room').glass_effect,true);
+});
+test('glass effect rejects non-boolean values', () => {
+  for (const value of ['true','false',0,1,[],{}]) {
+    assert.throws(()=>normalizeConfig({...base,glass_effect:value},'room'),/glass_effect/);
+  }
+});
