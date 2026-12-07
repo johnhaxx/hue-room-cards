@@ -6,10 +6,12 @@
 - [x] Assign the repository URL and update installation instructions.
 - [ ] Make the repository public after privacy review and hardware verification.
 - [x] Add a repository description and topics (HACS default-repository requirement).
-- [ ] Add sanitized screenshots to `README.md` (no real household names or entities).
+- [x] Add sanitized screenshots and an animated demonstration to `README.md`.
+- [ ] Optional: add a landscape tablet screenshot.
 - [ ] Confirm the minimum Home Assistant version in `hacs.json` (currently 2026.12.0) on a real installation of that version.
 - [ ] Verify on real hardware: mobile touch dragging, thumb tap to more-info, keyboard, a screen reader, the visual editor (save and reopen), and a clean HACS installation.
 
+- [x] Pass private-stage GitHub automated tests and validation.
 - [ ] Run full HACS validation after changing repository visibility to public; the private-repository job is intentionally skipped.
 
 ## Each release

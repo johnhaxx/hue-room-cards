@@ -11,13 +11,48 @@ A set of dashboard cards for Home Assistant, designed around Hue rooms and scene
 
 The cards work with Home Assistant's built-in Philips Hue integration. No bridge credentials or extra connections are needed. The optional [Hue Scene Palette](https://github.com/johnhaxx/hue-scene-palette) companion integration adds real scene colors, live playback status, and explicit static recall.
 
-> **Status:** pre-release; no public release yet. Earlier builds were tested in a live Home Assistant dashboard with a Hue Bridge Pro. The reviewed build is deployed on a private preview dashboard; live-device verification is ongoing (see [Development](#development)).
+> **Status:** pre-release; no public release yet. The reviewed build is running on a private preview dashboard with a Hue Bridge Pro; live-device verification is ongoing (see [Development](#development)).
 
 This is an independent community project, not affiliated with Philips Hue or Home Assistant.
+
+## Screenshots
+
+Room overview and detailed room controls (actual private preview dashboard; cropped for privacy):
+
+<p>
+  <img src="assets/screenshots/room-overview.jpg" width="320" alt="Multiple room cards with different scene colors and power states">
+  <img src="assets/screenshots/room-detail.jpg" width="320" alt="Room detail with climate, brightness, speaker volume, dynamic scenes and individual lights">
+</p>
+
+### Room card
+
+![Room card with gradient, scene shortcuts, power and brightness](assets/screenshots/room-card.jpg)
+
+### Interactive demo
+
+<img src="assets/screenshots/room-demo.gif" width="360" alt="Scrolling scene and light grids, changing scenes and adjusting brightness">
+
+### Visual configuration
+
+<p>
+  <img src="assets/screenshots/visual-editor.jpg" width="320" alt="Card configuration sections and live preview">
+  <img src="assets/screenshots/editor-layout.jpg" width="320" alt="Layout and controls settings">
+</p>
+
+<details>
+<summary>More configuration options</summary>
+
+<img src="assets/screenshots/editor-environment.jpg" width="320" alt="Environmental sensor settings">
+<img src="assets/screenshots/editor-scenes.jpg" width="320" alt="Scene discovery and playback settings">
+<img src="assets/screenshots/editor-colors-navigation.jpg" width="320" alt="Scene colors and navigation settings">
+
+</details>
 
 ## Installation
 
 ### Home Assistant Marketplace / HACS (custom repository)
+
+> Installation instructions are for the upcoming public release. The repository is currently in private pre-release testing.
 
 1. Open **Settings → Marketplace** (Home Assistant 2026.11+) or HACS on older versions, and open the custom repositories menu.
 2. Add `https://github.com/johnhaxx/hue-room-cards` with the category **Dashboard**.

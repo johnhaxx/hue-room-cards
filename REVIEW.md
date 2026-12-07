@@ -25,8 +25,9 @@ Drag-only behavior is preserved; tapping a thumb opens native more-info.
 Track taps do nothing. Live touch, visual editor save/reopen, older browsers,
 theme contrast, and clean HACS installation remain to be tested.
 
-The stated HA 2026.1 frontend minimum is provisional: actual HA frontend testing
-has only been done on 2026.12.0. CI workflows are not yet run on GitHub.
+The declared frontend minimum is HA 2026.12.0. Earlier real frontends are
+not yet verified. GitHub CI passed unit and bundle tests, dependency audit,
+build, Firefox smoke tests and benchmark. HACS validation was skipped while private.
 See RELEASING.md for repository identity, screenshots and packaging gates.
 
 ## License
