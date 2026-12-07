@@ -71,7 +71,7 @@ entity: light.example_room
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
 | `background_opacity` | Neutral background opacity, 0–100 (default: 100) |
-| `scene_color_opacity` | Scene gradient opacity, 0–100 (default: background opacity) |
+| `scene_color_opacity` | Scene gradient opacity, 0–100 (default: 100) |
 | `glass_effect` | Frosted glass surface (default: false) |
 
 For a translucent room card with vivid scene colors:
@@ -84,7 +84,7 @@ scene_color_opacity: 75
 glass_effect: true
 ```
 
-Both opacity sliders accept whole percentages. Off, detail and neutral/fallback backgrounds use Background opacity. Glass effect adds a separate tinted, blurred surface; controls remain opaque.
+Both sliders accept whole percentages and default to 100%. Off, detail and neutral/fallback backgrounds use Background opacity. Optional glass adds a tinted, blurred surface without fading controls; it may affect scrolling on older tablets.
 
 ### Environmental readings
 
@@ -190,6 +190,7 @@ Set `compact_lights: false` to preserve native light tile spacing.
 
 ```bash
 npm ci
+npm run build
 npm run check
 npm run benchmark
 npm audit

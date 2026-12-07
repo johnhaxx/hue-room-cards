@@ -14,7 +14,7 @@
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
  *   background_opacity  0-100; opacity of the neutral background (default 100)
- *   scene_color_opacity  0-100; scene palette opacity (defaults to background_opacity)
+ *   scene_color_opacity  0-100; scene palette opacity (default 100)
  *   glass_effect   true = optional frosted surface behind the room background
  *
  * How it works: the DOM is built once (_build). After that, every Home

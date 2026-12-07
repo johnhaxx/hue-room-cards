@@ -1,5 +1,6 @@
 """Run the bundle against synthetic HA state in an isolated Firefox profile."""
 import http.server
+import sys
 import json
 import os
 from pathlib import Path
@@ -33,9 +34,11 @@ browser = shutil.which('firefox')
 if not browser:
     raise SystemExit('Firefox is required')
 with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server, tempfile.TemporaryDirectory() as profile:
+    reduced = "--reduced-motion" in sys.argv
+    (Path(profile) / "user.js").write_text(f'user_pref("ui.prefersReducedMotion", {int(reduced)});\n')
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    url = f'http://127.0.0.1:{server.server_port}/tests/browser-smoke.html'
+    url = f'http://127.0.0.1:{server.server_port}/tests/browser-smoke.html?reduced={int(reduced)}'
     with tempfile.TemporaryFile() as log:
         process = subprocess.Popen([browser, '--headless', '--no-remote', '--profile', profile, url],
                                    stdout=log, stderr=log, start_new_session=True)

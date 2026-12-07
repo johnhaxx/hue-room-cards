@@ -33,9 +33,9 @@ test('glass effect rejects non-boolean values', () => {
   }
 });
 
-test('scene color opacity inherits the neutral opacity unless explicitly set', () => {
+test('scene color opacity defaults to 100 independently of neutral opacity', () => {
   for (const value of [undefined, null, '']) {
-    assert.equal(normalizeConfig({...base,background_opacity:30,scene_color_opacity:value},'room').scene_color_opacity,30);
+    assert.equal(normalizeConfig({...base,background_opacity:30,scene_color_opacity:value},'room').scene_color_opacity,100);
   }
   for (const value of [0,1,75,100]) {
     assert.equal(normalizeConfig({...base,background_opacity:30,scene_color_opacity:value},'room').scene_color_opacity,value);

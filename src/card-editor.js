@@ -40,7 +40,7 @@ const helpers = {
   show_playback: 'Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.',
   detail: 'Show the simplified room layout without scene shortcuts or navigation.',
   background_opacity: 'Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.',
-  scene_color_opacity: 'Opacity when a scene palette is available. Leave unset to follow Background opacity. Detail cards and neutral colors use Background opacity.',
+  scene_color_opacity: 'Opacity when a scene palette is available. Defaults to 100%. Detail cards and neutral colors use Background opacity.',
   glass_effect: 'Adds a subtle frosted surface and shadow, most visible at low background opacity.',
   hue_group: 'Only needed if the Hue group name differs from the light group name.',
   scene_discovery: 'Automatic uses Hue group matching; manual uses the selected scenes only.',
@@ -58,7 +58,7 @@ const helpers = {
   color_to: 'Optional six-digit hex color, such as #abcdef.',
 };
 
-// HA's form shows schema defaults for booleans and numbers (as placeholders),
+// HA's form uses schema defaults for booleans and numbers (as placeholders and slider positions),
 // but an unset dropdown is rendered blank. State the default in its helper.
 const selectDefaults = {
   scene_discovery: 'Automatic',
@@ -105,7 +105,7 @@ export function cardConfigForm(kind) {
         { name: 'background_opacity', default: 100, selector: { number: {
           min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
         } } },
-        { name: 'scene_color_opacity', selector: { number: {
+        { name: 'scene_color_opacity', default: 100, selector: { number: {
           min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
         } } },
         toggle('glass_effect'),

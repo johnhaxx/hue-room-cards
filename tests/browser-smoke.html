@@ -404,8 +404,14 @@ try {
   const opacityConfig = {entity:'light.example',palette_entity:'sensor.palette'};
   const defaultRoom = mount('hue-room-card',opacityConfig);
   const opaqueRoom = mount('hue-room-card',{...opacityConfig,background_opacity:100});
-  const fadedRoom = mount('hue-room-card',{...opacityConfig,background_opacity:35});
+  const fadedRoom = mount('hue-room-card',{...opacityConfig,background_opacity:35,scene_color_opacity:35});
   const bg = card => card.querySelector('.hue-background');
+  check(getComputedStyle(bg(fadedRoom)).opacity==='0.35','First paint uses configured opacity without a flash');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  check(reduced===(new URLSearchParams(location.search).get('reduced')==='1'),'Browser motion preference matches test profile');
+  check(getComputedStyle(bg(fadedRoom)).transitionDuration===(reduced?'0s':'0.9s') &&
+    getComputedStyle(bg(fadedRoom).querySelector('.hue-bg-layer')).transitionDuration===(reduced?'0s':'0.9s'),
+    'Background and layer transitions respect reduced motion preference');
   const background = card => [...bg(card).querySelectorAll('.hue-bg-layer')]
     .find(layer=>layer.style.opacity!=='0').style.background;
   check(bg(defaultRoom).style.opacity==='1' && bg(opaqueRoom).style.opacity==='1' &&
@@ -423,7 +429,7 @@ try {
   check(bg(fadedRoom).style.opacity==='0.35' && background(fadedRoom)!==beforeFade &&
     [...bg(fadedRoom).children].map(x=>x.style.opacity).sort().join(',')==='0,1',
     'Brightness crossfade keeps group opacity separate from layer opacity');
-  fadedRoom.setConfig({...opacityConfig,background_opacity:0});
+  fadedRoom.setConfig({...opacityConfig,background_opacity:0,scene_color_opacity:0});
   check(bg(fadedRoom).style.opacity==='0' &&
     getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundColor==='rgba(0, 0, 0, 0)' &&
     getComputedStyle(bg(fadedRoom)).backgroundColor==='rgb(37, 39, 41)',
@@ -431,13 +437,13 @@ try {
   check(getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundImage==='none' &&
     getComputedStyle(fadedRoom.querySelector('.body')).opacity==='1',
     'No residual opaque card surface or faded controls at zero percent');
-  fadedRoom.setConfig({...opacityConfig,background_opacity:80,tablet_layout:true});
+  fadedRoom.setConfig({...opacityConfig,background_opacity:80,scene_color_opacity:80,tablet_layout:true});
   check(bg(fadedRoom).style.opacity==='0.8' && fadedRoom.querySelector('.hue-room--tablet'),
     'Changing opacity rebuilds correctly in tablet layout');
   fadedRoom.setConfig({...opacityConfig,background_opacity:25,detail:true});
   check(bg(fadedRoom).style.opacity==='0.25' && /52, 54, 59|#34363b/.test(background(fadedRoom)),
     'Detail layout uses the same background opacity');
-  fadedRoom.setConfig({...opacityConfig,background_opacity:60});
+  fadedRoom.setConfig({...opacityConfig,background_opacity:60,scene_color_opacity:60});
   fadedRoom.hass = {...hass,states:{...hass.states,'light.example':{...hass.states['light.example'],state:'off'}}};
   check(bg(fadedRoom).style.opacity==='0.6' && /55, 57, 59|#37393b/.test(background(fadedRoom)),
     'Off-state background respects opacity');
@@ -447,14 +453,14 @@ try {
   const legacyStyle = document.createElement('style');
   legacyStyle.textContent = '.hue-room { background: #252729; --ha-card-background: #252729; }';
   document.head.append(legacyStyle);
-  fadedRoom.setConfig({...opacityConfig,background_opacity:7});
+  fadedRoom.setConfig({...opacityConfig,background_opacity:7,scene_color_opacity:7});
   const surface = fadedRoom.querySelector('ha-card');
   check(getComputedStyle(surface).backgroundColor==='rgba(0, 0, 0, 0)' &&
     getComputedStyle(surface).getPropertyValue('--ha-card-background').trim()==='transparent' &&
     bg(fadedRoom).style.opacity==='0.07',
     'Mixed card versions cannot restore an opaque surface');
   for (const opacity of [0,7,50,100]) {
-    fadedRoom.setConfig({...opacityConfig,background_opacity:opacity,glass_effect:true});
+    fadedRoom.setConfig({...opacityConfig,background_opacity:opacity,scene_color_opacity:opacity,glass_effect:true});
     const glassCard = fadedRoom.querySelector('ha-card');
     const style = getComputedStyle(glassCard);
     check(glassCard.classList.contains('hue-room--glass') &&
@@ -467,7 +473,7 @@ try {
       style.opacity==='1' && getComputedStyle(bg(fadedRoom)).pointerEvents==='none',
       'Glass leaves controls opaque and interactive at '+opacity+'%');
   }
-  fadedRoom.setConfig({...opacityConfig,background_opacity:0,glass_effect:false});
+  fadedRoom.setConfig({...opacityConfig,background_opacity:0,scene_color_opacity:0,glass_effect:false});
   check(!fadedRoom.querySelector('ha-card').classList.contains('hue-room--glass') &&
     getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundColor==='rgba(0, 0, 0, 0)' &&
     getComputedStyle(fadedRoom.querySelector('ha-card')).getPropertyValue('--ha-card-backdrop-filter').trim()==='',
@@ -494,7 +500,7 @@ try {
   separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:100});
   check(bg(separate).style.opacity==='1','Explicit full scene opacity is respected');
   separate.setConfig({...opacityConfig,background_opacity:30});
-  check(bg(separate).style.opacity==='0.3','Clearing scene opacity inherits neutral opacity');
+  check(bg(separate).style.opacity==='1','Clearing scene opacity restores full scene opacity');
   separate.setConfig({...opacityConfig,background_opacity:30,scene_color_opacity:75,scene_discovery:'off'});
   check(bg(separate).style.opacity==='0.3','No selected scene uses neutral opacity');
   [defaultRoom,opaqueRoom,fadedRoom,separate].forEach(card=>card.remove());

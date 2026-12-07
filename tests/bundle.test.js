@@ -37,3 +37,7 @@ test('standalone release asset includes the full project license', () => {
   assert.ok(code.includes('SPDX-License-Identifier: Apache-2.0'));
   assert.ok(code.includes(license));
 });
+
+test('tracked distribution matches the release build', () => {
+  assert.equal(readFileSync(new URL('../dist/hue-room-cards.js', import.meta.url),'utf8'),code);
+});

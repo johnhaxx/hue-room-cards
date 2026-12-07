@@ -1,4 +1,4 @@
-/* Hue Room Cards 0.1.0-beta.1 */
+/* Hue Room Cards 0.1.0-beta.2 */
 /*! SPDX-License-Identifier: Apache-2.0
 
                                  Apache License
@@ -218,7 +218,7 @@ var ROOM_CARD_CSS = `
 /* Optional glass surface. Tint and shadow remain useful without blur support. */
 .hue-room.hue-room--glass {
   --ha-card-backdrop-filter: blur(12px) saturate(1.08);
-  -webkit-backdrop-filter: var(--ha-card-backdrop-filter);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
   backdrop-filter: var(--ha-card-backdrop-filter);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 4px 14px rgba(0,0,0,.20);
 }
@@ -801,7 +801,7 @@ function normalizeConfig(config, kind) {
       throw new Error("background_opacity must be an integer between 0 and 100");
     }
     if (result.scene_color_opacity === "") delete result.scene_color_opacity;
-    (_g = result.scene_color_opacity) != null ? _g : result.scene_color_opacity = result.background_opacity;
+    (_g = result.scene_color_opacity) != null ? _g : result.scene_color_opacity = 100;
     if (!Number.isInteger(result.scene_color_opacity) || result.scene_color_opacity < 0 || result.scene_color_opacity > 100) {
       throw new Error("scene_color_opacity must be an integer between 0 and 100");
     }
@@ -889,7 +889,7 @@ var helpers = {
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
   background_opacity: "Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.",
-  scene_color_opacity: "Opacity when a scene palette is available. Leave unset to follow Background opacity. Detail cards and neutral colors use Background opacity.",
+  scene_color_opacity: "Opacity when a scene palette is available. Defaults to 100%. Detail cards and neutral colors use Background opacity.",
   glass_effect: "Adds a subtle frosted surface and shadow, most visible at low background opacity.",
   hue_group: "Only needed if the Hue group name differs from the light group name.",
   scene_discovery: "Automatic uses Hue group matching; manual uses the selected scenes only.",
@@ -955,7 +955,7 @@ function cardConfigForm(kind) {
           mode: "slider",
           unit_of_measurement: "%"
         } } },
-        { name: "scene_color_opacity", selector: { number: {
+        { name: "scene_color_opacity", default: 100, selector: { number: {
           min: 0,
           max: 100,
           step: 1,

@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.2
 
 ### Added
 - Per-room background opacity slider (0–100%), revealing dashboard wallpaper without fading controls; the original appearance is preserved by default.
 - Optional frosted glass effect for room cards, independent of background opacity.
-- Independent scene color opacity slider (0–100%), inheriting background opacity when unset.
+- Independent scene color opacity slider (0–100%). Both opacity sliders default to 100%.
+
+### Changed
+- Transparent card surface with smooth transitions between scene and neutral opacity.
+- Glass blur uses a literal WebKit-prefixed value for older Safari versions.
 
 ## 0.1.0-beta.1
 

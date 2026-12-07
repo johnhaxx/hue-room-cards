@@ -1,12 +1,12 @@
 {
   "name": "hue-room-cards",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
     "build": "node scripts/build.mjs",
-    "test:browser": "python3 tests/browser-smoke.py",
+    "test:browser": "python3 tests/browser-smoke.py && python3 tests/browser-smoke.py --reduced-motion",
     "check": "npm test && npm run build && npm run test:browser",
     "benchmark": "node tests/benchmark.mjs"
   },
