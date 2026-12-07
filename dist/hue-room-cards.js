@@ -1173,6 +1173,9 @@ var HueRoomCard = class extends HTMLElement {
         </div>
       </ha-card>`;
     const find = (selector) => this.querySelector(selector);
+    const surface = find("ha-card");
+    surface.style.background = "transparent";
+    surface.style.setProperty("--ha-card-background", "transparent");
     find(".hue-background").style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll(".hue-bg-layer")],

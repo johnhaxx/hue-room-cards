@@ -166,6 +166,12 @@ class HueRoomCard extends HTMLElement {
       </ha-card>`;
 
     const find = selector => this.querySelector(selector);
+    // Other versions of these light-DOM cards may share the .hue-room
+    // stylesheet. Set the surface locally so their opaque backgrounds cannot
+    // win by stylesheet order. HA also uses this variable in its shadow host.
+    const surface = find('ha-card');
+    surface.style.background = 'transparent';
+    surface.style.setProperty('--ha-card-background', 'transparent');
     find('.hue-background').style.opacity = String(this._config.background_opacity / 100);
     this._els = {
       layers: [...this.querySelectorAll('.hue-bg-layer')],
