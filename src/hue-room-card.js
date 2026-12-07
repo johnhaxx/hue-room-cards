@@ -13,7 +13,7 @@
  *   additional_power_entities  optional lights included in power only, not dimming/scenes
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
- *   background_opacity  0-100; strength of background over the neutral base (default 100)
+ *   background_opacity  0-100; opacity of the entire background (default 100)
  *
  * How it works: the DOM is built once (_build). After that, every Home
  * Assistant update only adjusts what changed (_update). Taps and drags update

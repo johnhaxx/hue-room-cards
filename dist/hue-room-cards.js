@@ -211,12 +211,13 @@ var ROOM_CARD_CSS = `
   overflow: hidden;
   border: 0;
   border-radius: 22px;
-  background: #252729;
+  background: transparent;
   color: #f2f2f2;
 }
 
-/* Fade the background as a group, independently of the crossfade and controls. */
+/* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
+  background: #252729;
   position: absolute;
   top: 0;
   right: 0;
@@ -867,7 +868,7 @@ var helpers = {
   activation_mode: "Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.",
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
-  background_opacity: "0% uses the neutral card base; 100% preserves the original background. Controls stay fully visible.",
+  background_opacity: "0% reveals the dashboard behind the card; 100% preserves the original background. Controls stay fully visible.",
   hue_group: "Only needed if the Hue group name differs from the light group name.",
   scene_discovery: "Automatic uses Hue group matching; manual uses the selected scenes only.",
   scenes: "Select scenes for manual discovery. An empty manual selection shows no scenes.",

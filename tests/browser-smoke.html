@@ -424,7 +424,13 @@ try {
     [...bg(fadedRoom).children].map(x=>x.style.opacity).sort().join(',')==='0,1',
     'Brightness crossfade keeps group opacity separate from layer opacity');
   fadedRoom.setConfig({...opacityConfig,background_opacity:0});
-  check(bg(fadedRoom).style.opacity==='0','Zero opacity reveals the neutral base');
+  check(bg(fadedRoom).style.opacity==='0' &&
+    getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundColor==='rgba(0, 0, 0, 0)' &&
+    getComputedStyle(bg(fadedRoom)).backgroundColor==='rgb(37, 39, 41)',
+    'Zero opacity reveals wallpaper through the transparent card and faded neutral base');
+  check(getComputedStyle(fadedRoom.querySelector('ha-card')).backgroundImage==='none' &&
+    getComputedStyle(fadedRoom.querySelector('.body')).opacity==='1',
+    'No residual opaque card surface or faded controls at zero percent');
   fadedRoom.setConfig({...opacityConfig,background_opacity:80,tablet_layout:true});
   check(bg(fadedRoom).style.opacity==='0.8' && fadedRoom.querySelector('.hue-room--tablet'),
     'Changing opacity rebuilds correctly in tablet layout');

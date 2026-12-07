@@ -18,12 +18,13 @@ export const ROOM_CARD_CSS = `
   overflow: hidden;
   border: 0;
   border-radius: 22px;
-  background: #252729;
+  background: transparent;
   color: #f2f2f2;
 }
 
-/* Fade the background as a group, independently of the crossfade and controls. */
+/* Fade the entire background, including its neutral base, independently of the controls. */
 .hue-room .hue-background {
+  background: #252729;
   position: absolute;
   top: 0;
   right: 0;
