@@ -22,7 +22,7 @@ test('room editor offers native selectors for every major feature', () => {
   assert.equal(byName.media_player.selector.entity.domain,'media_player');
   assert.equal(byName.scenes.selector.entity.multiple,true);
   assert.equal(byName.area.selector.area.constructor,Object);
-  for (const name of ['detail','tablet_layout','shortcuts','environment_mode','scene_discovery','show_temperature','show_humidity','palette_entity','path','dashboard','additional_power_entities']) {
+  for (const name of ['detail','tablet_layout','compact_mode','shortcuts','environment_mode','scene_discovery','show_temperature','show_humidity','palette_entity','path','dashboard','additional_power_entities']) {
     assert.ok(byName[name],name);
   }
   assert.equal(new Set(Object.keys(byName)).size,fields(form.schema).length);

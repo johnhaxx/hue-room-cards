@@ -13,6 +13,7 @@
  *   additional_power_entities  optional lights included in power only, not dimming/scenes
  *   media_player   optional media_player entity for a volume slider
  *   tablet_layout  true = compact two-row layout
+ *   compact_mode   true = reduced vertical spacing (non-tablet layout)
  *   background_opacity  0-100; opacity of the neutral background (default 100)
  *   scene_color_opacity  0-100; scene palette opacity (default 100)
  *   glass_effect   true = optional frosted surface behind the room background
@@ -139,10 +140,10 @@ class HueRoomCard extends HTMLElement {
 
   /** Creates the DOM and event handlers. Runs once per config. */
   _build() {
-    const { name, icon, tablet_layout: tablet, glass_effect: glass } = this._config;
+    const { name, icon, tablet_layout: tablet, compact_mode: compact, glass_effect: glass } = this._config;
 
     this.innerHTML = `
-      <ha-card class="hue-room${tablet ? ' hue-room--tablet' : ''}${glass ? ' hue-room--glass' : ''}">
+      <ha-card class="hue-room${tablet ? ' hue-room--tablet' : compact ? ' hue-room--compact' : ''}${glass ? ' hue-room--glass' : ''}">
         <style>${ROOM_CARD_CSS}</style>
         <div class="hue-background" aria-hidden="true">
           <div class="hue-bg-layer"></div>

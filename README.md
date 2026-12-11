@@ -13,9 +13,9 @@ Custom Home Assistant dashboard cards for Philips Hue, with scene-aware colors, 
 - Room power and brightness controls.
 - Automatic scene discovery and recent scene shortcuts.
 - Dynamic scene playback controls and effect indicators.
-- Horizontally scrolling scene and light grids.
+- Horizontally scrolling scene and light grids; short scene lists center automatically.
 - Optional temperature, humidity, and speaker volume.
-- Mobile and tablet layouts.
+- Mobile, compact and tablet layouts.
 - Visual configuration editor.
 
 <img src="assets/screenshots/room-demo.gif" width="360" alt="Interactive demo">
@@ -67,12 +67,13 @@ entity: light.example_room
 | `name` | Display name override |
 | `icon` | Custom room icon |
 | `detail` | Detail layout without scene shortcuts |
-| `path` | Room dashboard navigation path |
+| `path` | Room view path, optionally with a hash |
 | `dashboard` | Target dashboard |
 | `shortcuts` | Recent scene shortcuts, 0–6 (default: 3) |
 | `additional_power_entities` | Additional lights controlled by the power button |
 | `media_player` | Speaker volume control |
 | `tablet_layout` | Compact tablet layout |
+| `compact_mode` | Reduce vertical spacing without shrinking controls (default: false; ignored in tablet layout) |
 | `background_opacity` | Neutral background opacity, 0–100 (default: 100) |
 | `scene_color_opacity` | Scene gradient opacity, 0–100 (default: 100) |
 | `glass_effect` | Frosted glass surface (default: false) |
@@ -88,6 +89,19 @@ glass_effect: true
 ```
 
 Both sliders accept whole percentages and default to 100%. Off, detail and neutral/fallback backgrounds use Background opacity. Optional glass adds a tinted, blurred surface without fading controls; it may affect scrolling on older tablets.
+
+### Pop-ups (optional)
+
+Optional integration with [Bubble Card by Clooos](https://github.com/Clooos/Bubble-Card) (MIT license) lets you display a Room View in a pop-up. Set the room card's path to the dashboard URL and pop-up hash:
+
+```yaml
+type: custom:hue-room-card
+entity: light.example_room
+path: /my-dashboard/home#bedroom
+compact_mode: true
+```
+
+Add a Bubble Card pop-up with the matching hash and your room detail cards. Bubble Card is not required for Hue Room Cards.
 
 ### Environmental readings
 
@@ -117,7 +131,7 @@ room: light.example_room
 columns: 3
 ```
 
-Displays room scenes in a horizontally scrolling, two-row grid. Supports automatic discovery, manual scene selection, custom colors, and playback controls.
+Two-row scene grid with automatic centering for short lists and horizontal scrolling for longer lists. Supports automatic discovery, manual scenes, custom colors and playback controls.
 
 ### Individual scene
 

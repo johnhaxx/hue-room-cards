@@ -251,6 +251,40 @@ try {
   sceneScroller.scrollLeft = sceneScroller.scrollWidth;
   sceneScroller.dispatchEvent(new Event('scroll'));
   check(sceneNext.hidden && !scenePrev.hidden,'Scene overflow reverses indicators at end');
+  // Short scene lists center their occupied columns without stretching tiles.
+  const stateWithScenes = count => {
+    const states = {...hass.states};
+    delete states['scene.example'];
+    for (let i=0;i<count;i++) states['scene.center_'+i] = {
+      state:'unknown',attributes:{friendly_name:'Scene '+i,group_name:'Example Room'},
+    };
+    return {...hass,states};
+  };
+  const centered = document.createElement('hue-scene-grid');
+  scrollHost.append(centered);
+  for (const [columns,counts] of [[1,[1,2,3,1]],[3,[1,2,3,4,5,6,7,2]],[4,[1,5,7,8,9,2]]]) {
+    centered.setConfig({room:'light.example',columns});
+    for (const count of counts) {
+      centered.hass=stateWithScenes(count);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const region=centered.querySelector('[role=region]');
+      const tiles=[...centered.querySelectorAll('hue-scene-card')];
+      const bounds=region.getBoundingClientRect();
+      const first=tiles[0].getBoundingClientRect();
+      const last=tiles.at(-1).getBoundingClientRect();
+      const description=columns+' columns, '+count+' scenes';
+      check(tiles.length===count,'Scene count: '+description);
+      if (count<=2*columns) {
+        check(Math.abs((first.left-bounds.left)-(bounds.right-last.right))<2,'Centered scene columns: '+description);
+        check(region.scrollWidth<=region.clientWidth+1,'No overflow: '+description);
+      } else {
+        check(Math.abs(first.left-bounds.left)<2 && region.scrollWidth>region.clientWidth,'Overflow starts at left: '+description);
+      }
+      check(tiles.every(t=>Math.abs(t.getBoundingClientRect().width-(bounds.width-12*(columns-1))/columns)<2),'Scene tile width unchanged: '+description);
+      check(tiles[0].querySelector('ha-card').style.background.includes('gradient'),'Scene palette preserved: '+description);
+    }
+  }
+  centered.remove();
   scrollHost.remove();
   const dynamicState = mode => ({...hass,
     services:{hue_scene_palette_companion:{recall_scene:{}}},
@@ -328,12 +362,12 @@ try {
   check(getComputedStyle(keyed.querySelector('.brightness-thumb')).width==='24px','B4: visible thumb is still 24px');
   // B4: the hit area never covers the power switch or shortcuts, in either layout.
   const full = {...hass,states:{...hass.states,'light.example':{state:'on',attributes:{friendly_name:'Example Room',brightness:255}}}};
-  for (const tablet of [false,true]) {
+  for (const [tablet, compact] of [[false,false],[true,false],[false,true]]) {
     const host = document.createElement('div');
     host.style.cssText = 'width:420px;position:fixed;top:0;left:0;z-index:9999;background:#000';
     document.body.append(host);
     const card = document.createElement('hue-room-card');
-    card.setConfig({entity:'light.example',environment_mode:'off',tablet_layout:tablet,media_player:'media_player.example'});
+    card.setConfig({entity:'light.example',environment_mode:'off',tablet_layout:tablet,compact_mode:compact,media_player:'media_player.example'});
     card.hass = full; host.append(card);
     let covered = false;
     for (const control of card.querySelectorAll('.power, .shortcuts button')) {
@@ -343,7 +377,58 @@ try {
         if (hit && hit.closest('.brightness-thumb, .volume-thumb')) covered = true;
       }
     }
-    check(!covered,'B4: thumb hit area leaves neighbouring controls tappable ('+(tablet?'tablet':'standard')+')');
+    check(!covered,'B4: thumb hit area leaves neighbouring controls tappable ('+(tablet?'tablet':compact?'compact':'standard')+')');
+    host.remove();
+  }
+  // Compact mode preserves the existing control and thumb dimensions.
+  for (const mediaPlayer of [undefined, 'media_player.example']) {
+    const config = {entity:'light.example',environment_mode:'off',media_player:mediaPlayer};
+    const standard = mount('hue-room-card', config);
+    const compact = mount('hue-room-card', {...config,compact_mode:true});
+    const tablet = mount('hue-room-card', {...config,tablet_layout:true});
+    const both = mount('hue-room-card', {...config,tablet_layout:true,compact_mode:true});
+    const surface = card => card.querySelector('ha-card');
+    const height = card => surface(card).getBoundingClientRect().height;
+    check(surface(compact).classList.contains('hue-room--compact'),'Compact class is opt-in');
+    check(!surface(standard).classList.contains('hue-room--compact'),'Standard layout remains unchanged');
+    check(height(standard)-height(compact)>=(mediaPlayer?12:17),'Compact card is shorter');
+    check(height(tablet)===height(both) && !surface(both).classList.contains('hue-room--compact'),'Tablet layout takes precedence');
+    for (const selector of ['.power','.shortcuts button','.brightness-thumb','.brightness-track']) {
+      const a = standard.querySelector(selector).getBoundingClientRect();
+      const b = compact.querySelector(selector).getBoundingClientRect();
+      check(a.height===b.height && a.width===b.width,'Compact preserves '+selector+' dimensions');
+    }
+    const thumb = getComputedStyle(compact.querySelector('.brightness-thumb'),'::before');
+    check(thumb.width==='44px' && thumb.height==='38px','Compact preserves expanded thumb target');
+    if (mediaPlayer) {
+      const brightness = compact.querySelector('.brightness-thumb').getBoundingClientRect();
+      const volume = compact.querySelector('.volume-thumb').getBoundingClientRect();
+      check(brightness.bottom+7<=volume.top-7,'Compact brightness and volume targets do not overlap');
+    }
+    compact.setConfig(config);
+    check(!surface(compact).classList.contains('hue-room--compact') && height(compact)===height(standard),'Disabling compact mode restores standard layout');
+    [standard,compact,tablet,both].forEach(card=>card.remove());
+  }
+  // Test actual hit coverage near the lower corners, not just pseudo-element size.
+  for (const mediaPlayer of [undefined, 'media_player.example']) {
+    const host = document.createElement('div');
+    host.style.cssText = 'width:320px;position:fixed;top:0;left:0;z-index:9999;background:#000';
+    document.body.append(host);
+    const compact = document.createElement('hue-room-card');
+    compact.setConfig({entity:'light.example',detail:true,compact_mode:true,media_player:mediaPlayer});
+    compact.hass = hass;
+    host.append(compact);
+    const card = compact.querySelector('ha-card');
+    const track = compact.querySelector(mediaPlayer ? '.volume-track' : '.brightness-track');
+    const thumb = track.querySelector(mediaPlayer ? '.volume-thumb' : '.brightness-thumb');
+    for (const pct of [0,100]) {
+      track.style.setProperty('--pct',pct);
+      const r = thumb.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      const x = pct===0 ? Math.max(bounds.left+10,r.left-8) : Math.min(bounds.right-10,r.right+8);
+      const hit = document.elementFromPoint(x,r.bottom+5);
+      check(hit===thumb,'Compact detail lower thumb remains tappable at '+pct+'%');
+    }
     host.remove();
   }
   // I8: an off light is announced as off (fresh card: no unconfirmed request pending).

@@ -20,7 +20,7 @@ const section = (name, title, schema) => ({
 
 const labels = {
   entity: 'Entity', room: 'Room light group', name: 'Display name', icon: 'Icon',
-  detail: 'Detail layout', tablet_layout: 'Compact tablet layout',
+  detail: 'Detail layout', tablet_layout: 'Compact tablet layout', compact_mode: 'Compact mode',
   background_opacity: 'Background opacity',
   scene_color_opacity: 'Scene color opacity',
   glass_effect: 'Glass effect',
@@ -39,6 +39,7 @@ const helpers = {
   activation_mode: 'Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.',
   show_playback: 'Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.',
   detail: 'Show the simplified room layout without scene shortcuts or navigation.',
+  compact_mode: 'Reduce vertical spacing without shrinking controls. Tablet layout takes precedence.',
   background_opacity: 'Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.',
   scene_color_opacity: 'Opacity when a scene palette is available. Defaults to 100%. Detail cards and neutral colors use Background opacity.',
   glass_effect: 'Adds a subtle frosted surface and shadow, most visible at low background opacity.',
@@ -101,7 +102,7 @@ export function cardConfigForm(kind) {
     schema = [
       entity('entity', 'light', true), text('name'), { name: 'icon', selector: { icon: {} } },
       section('layout_options', 'Layout and controls', [
-        toggle('detail'), toggle('tablet_layout'), number('shortcuts', 0, 6, 3),
+        toggle('detail'), toggle('tablet_layout'), toggle('compact_mode'), number('shortcuts', 0, 6, 3),
         { name: 'background_opacity', default: 100, selector: { number: {
           min: 0, max: 100, step: 1, mode: 'slider', unit_of_measurement: '%',
         } } },

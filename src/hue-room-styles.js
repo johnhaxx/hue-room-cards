@@ -7,8 +7,8 @@
  *   - The card never rewrites this CSS. It changes two things and the CSS reacts:
  *       .power[data-on="true"]        -> the knob slides to the right
  *       --pct on .brightness-track    -> slider fill width and thumb position (1-100)
- *   - .hue-room--tablet is the compact layout (config: tablet_layout: true).
- *     Its rules come last and rely on source order, so keep them at the bottom.
+ *   - .hue-room--compact reduces vertical spacing; .hue-room--tablet uses a
+ *     two-row header and takes precedence. Layout overrides follow base rules.
  *
  * Slider track, fill and thumb rules are shared by both controls.
  */
@@ -156,7 +156,7 @@ export const ROOM_CARD_CSS = `
 }
 /*
  * Invisible touch target around the 24px thumb: 44px wide, and only as tall
- * as the gaps around the track allow, so it never covers neighbouring controls.
+ * as the gaps around the track allow. Keep it clear of the header controls.
  * The track itself still ignores taps.
  */
 .hue-room .brightness-thumb::before,
@@ -168,7 +168,7 @@ export const ROOM_CARD_CSS = `
   bottom: -7px;
   left: -10px;
 }
-/* The compact head row overlaps the thumb's top pixel: start below it, extend downward. */
+/* The tablet head row overlaps the thumb's top pixel: start below it, extend downward. */
 .hue-room--tablet .brightness-thumb::before,
 .hue-room--tablet .volume-thumb::before { top: 1px; bottom: -2px; }
 
@@ -185,6 +185,11 @@ export const ROOM_CARD_CSS = `
 }
 .hue-room .volume-row ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; opacity: .85; }
 .hue-room .volume-track { flex: 1; min-width: 0; }
+/* Compact mode preserves control sizes and clearance for the enlarged thumb. */
+.hue-room--compact .body { padding: 8px 15px 10px; }
+.hue-room--compact .brightness-track { margin-top: 6px; }
+.hue-room--compact .volume-row { margin-top: 10px; }
+
 .hue-room--tablet .volume-row { margin-top: 3px; }
 .hue-room--tablet .volume-track { height: 20px; }
 .hue-room--tablet .volume-row ha-icon { --mdc-icon-size: 16px; flex-basis: 16px; }

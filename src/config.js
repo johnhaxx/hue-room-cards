@@ -79,6 +79,9 @@ export function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.scene_color_opacity) || result.scene_color_opacity < 0 || result.scene_color_opacity > 100) {
       throw new Error('scene_color_opacity must be an integer between 0 and 100');
     }
+    if (result.compact_mode === '') delete result.compact_mode;
+    result.compact_mode ??= false;
+    if (typeof result.compact_mode !== 'boolean') throw new Error('compact_mode must be a boolean');
     if (result.glass_effect === '') delete result.glass_effect;
     result.glass_effect ??= false;
     if (typeof result.glass_effect !== 'boolean') throw new Error('glass_effect must be a boolean');

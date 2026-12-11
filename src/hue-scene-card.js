@@ -337,6 +337,8 @@ class HueSceneGrid extends HTMLElement {
         tile.style.minWidth = '0';
         return tile;
       });
+      // Center short lists at the configured tile width; keep overflow reachable.
+      this._grid.style.justifyContent = Math.ceil(sceneIds.length / 2) < this._columns ? 'center' : 'start';
       this._grid.replaceChildren(...this._tiles);
       if (this.isConnected) this._scroll.observe();
     }

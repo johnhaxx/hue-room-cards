@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta.3
+
+### Added
+- Optional Compact Mode (`compact_mode`) reduces room card height without shrinking controls.
+- Short scene grids center automatically while longer lists remain scrollable.
+- Document optional Bubble Card pop-up navigation.
+
 ## 0.1.0-beta.2
 
 ### Added

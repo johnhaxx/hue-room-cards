@@ -1,4 +1,4 @@
-/* Hue Room Cards 0.1.0-beta.2 */
+/* Hue Room Cards 0.1.0-beta.3 */
 /*! SPDX-License-Identifier: Apache-2.0
 
                                  Apache License
@@ -349,7 +349,7 @@ var ROOM_CARD_CSS = `
 }
 /*
  * Invisible touch target around the 24px thumb: 44px wide, and only as tall
- * as the gaps around the track allow, so it never covers neighbouring controls.
+ * as the gaps around the track allow. Keep it clear of the header controls.
  * The track itself still ignores taps.
  */
 .hue-room .brightness-thumb::before,
@@ -361,7 +361,7 @@ var ROOM_CARD_CSS = `
   bottom: -7px;
   left: -10px;
 }
-/* The compact head row overlaps the thumb's top pixel: start below it, extend downward. */
+/* The tablet head row overlaps the thumb's top pixel: start below it, extend downward. */
 .hue-room--tablet .brightness-thumb::before,
 .hue-room--tablet .volume-thumb::before { top: 1px; bottom: -2px; }
 
@@ -378,6 +378,11 @@ var ROOM_CARD_CSS = `
 }
 .hue-room .volume-row ha-icon { --mdc-icon-size: 19px; flex: 0 0 19px; opacity: .85; }
 .hue-room .volume-track { flex: 1; min-width: 0; }
+/* Compact mode preserves control sizes and clearance for the enlarged thumb. */
+.hue-room--compact .body { padding: 8px 15px 10px; }
+.hue-room--compact .brightness-track { margin-top: 6px; }
+.hue-room--compact .volume-row { margin-top: 10px; }
+
 .hue-room--tablet .volume-row { margin-top: 3px; }
 .hue-room--tablet .volume-track { height: 20px; }
 .hue-room--tablet .volume-row ha-icon { --mdc-icon-size: 16px; flex-basis: 16px; }
@@ -747,7 +752,7 @@ function scenePalettes(value) {
   return value;
 }
 function normalizeConfig(config, kind) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   const result = { ...config };
   for (const key of [
@@ -805,16 +810,19 @@ function normalizeConfig(config, kind) {
     if (!Number.isInteger(result.scene_color_opacity) || result.scene_color_opacity < 0 || result.scene_color_opacity > 100) {
       throw new Error("scene_color_opacity must be an integer between 0 and 100");
     }
+    if (result.compact_mode === "") delete result.compact_mode;
+    (_h = result.compact_mode) != null ? _h : result.compact_mode = false;
+    if (typeof result.compact_mode !== "boolean") throw new Error("compact_mode must be a boolean");
     if (result.glass_effect === "") delete result.glass_effect;
-    (_h = result.glass_effect) != null ? _h : result.glass_effect = false;
+    (_i = result.glass_effect) != null ? _i : result.glass_effect = false;
     if (typeof result.glass_effect !== "boolean") throw new Error("glass_effect must be a boolean");
-    (_i = result.shortcuts) != null ? _i : result.shortcuts = 3;
+    (_j = result.shortcuts) != null ? _j : result.shortcuts = 3;
     if (!Number.isInteger(result.shortcuts) || result.shortcuts < 0 || result.shortcuts > 6) {
       throw new Error("shortcuts must be an integer between 0 and 6");
     }
   }
   if (kind === "grid") {
-    (_j = result.columns) != null ? _j : result.columns = 3;
+    (_k = result.columns) != null ? _k : result.columns = 3;
     if (!Number.isInteger(result.columns) || result.columns < 1 || result.columns > 8) {
       throw new Error("columns must be an integer between 1 and 8");
     }
@@ -858,6 +866,7 @@ var labels = {
   icon: "Icon",
   detail: "Detail layout",
   tablet_layout: "Compact tablet layout",
+  compact_mode: "Compact mode",
   background_opacity: "Background opacity",
   scene_color_opacity: "Scene color opacity",
   glass_effect: "Glass effect",
@@ -888,6 +897,7 @@ var helpers = {
   activation_mode: "Follow Hue respects saved autoplay. Always static requires the companion for dynamic scenes.",
   show_playback: "Show play/pause on dynamic scene tiles. Pausing recalls the saved static colors, rather than freezing the current frame.",
   detail: "Show the simplified room layout without scene shortcuts or navigation.",
+  compact_mode: "Reduce vertical spacing without shrinking controls. Tablet layout takes precedence.",
   background_opacity: "Opacity of the neutral background. 0% reveals the dashboard. Controls stay visible.",
   scene_color_opacity: "Opacity when a scene palette is available. Defaults to 100%. Detail cards and neutral colors use Background opacity.",
   glass_effect: "Adds a subtle frosted surface and shadow, most visible at low background opacity.",
@@ -947,6 +957,7 @@ function cardConfigForm(kind) {
       section("layout_options", "Layout and controls", [
         toggle("detail"),
         toggle("tablet_layout"),
+        toggle("compact_mode"),
         number("shortcuts", 0, 6, 3),
         { name: "background_opacity", default: 100, selector: { number: {
           min: 0,
@@ -1175,9 +1186,9 @@ var HueRoomCard = class extends HTMLElement {
   }
   /** Creates the DOM and event handlers. Runs once per config. */
   _build() {
-    const { name, icon, tablet_layout: tablet, glass_effect: glass } = this._config;
+    const { name, icon, tablet_layout: tablet, compact_mode: compact, glass_effect: glass } = this._config;
     this.innerHTML = `
-      <ha-card class="hue-room${tablet ? " hue-room--tablet" : ""}${glass ? " hue-room--glass" : ""}">
+      <ha-card class="hue-room${tablet ? " hue-room--tablet" : compact ? " hue-room--compact" : ""}${glass ? " hue-room--glass" : ""}">
         <style>${ROOM_CARD_CSS}</style>
         <div class="hue-background" aria-hidden="true">
           <div class="hue-bg-layer"></div>
@@ -1968,6 +1979,7 @@ var HueSceneGrid = class extends HTMLElement {
         tile.style.minWidth = "0";
         return tile;
       });
+      this._grid.style.justifyContent = Math.ceil(sceneIds.length / 2) < this._columns ? "center" : "start";
       this._grid.replaceChildren(...this._tiles);
       if (this.isConnected) this._scroll.observe();
     }
