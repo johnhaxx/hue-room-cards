@@ -168,7 +168,7 @@ scene_palettes:
     - "#abcdef"
 ```
 
-Manual colors take precedence over automatically discovered palettes.
+Manual scene colors take precedence over automatically discovered scene palettes. Room backgrounds use a confirmed active room scene when available, otherwise the current RGB colors of lit room members (or the room light itself). If neither live colors nor playback status are available, the last scene palette is a compatibility fallback. Without confirmed playback status (including dynamic scenes without the companion), live RGB changes can update the background as the lights change; install the companion for stable active-scene gradients. Neutral mode disables colored backgrounds. Scene shortcuts still follow room scene history.
 
 ### Scene playback
 

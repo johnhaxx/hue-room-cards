@@ -485,6 +485,26 @@ try {
   liveRoom.hass = twoScenes;
   const visibleLayer = () => [...liveRoom.querySelectorAll('.hue-bg-layer')].find(layer => layer.style.opacity!=='0').style.background;
   check(/17, 34, 51|#112233/.test(visibleLayer()),'I1: background uses the scene the bridge reports as active');
+  // Issue #5: render live bulb colors when a room scene is no longer active.
+  const zoneState = {...twoScenes,states:{...twoScenes.states,
+    'light.example':{state:'on',attributes:{friendly_name:'Example Room',brightness:108,entity_id:['light.a','light.b']}},
+    'light.a':{state:'on',attributes:{rgb_color:[255,44,0]}},
+    'light.b':{state:'on',attributes:{rgb_color:[255,44,0]}},
+    'sensor.companion':{...twoScenes.states['sensor.companion'],attributes:{
+      ...twoScenes.states['sensor.companion'].attributes,
+      scene_playback:{'scene.example':{active:'inactive',dynamic:false},'scene.newer':{active:'inactive',dynamic:false}}
+    }}
+  }};
+  liveRoom.hass = zoneState;
+  check(/255, 44, 0|#ff2c00/.test(visibleLayer()),'Issue #5: zone scene uses current bulb colors');
+  const redBackground = visibleLayer();
+  const shortcuts = [...liveRoom.querySelectorAll('.shortcuts button')];
+  liveRoom.hass = {...zoneState,states:{...zoneState.states,'light.b':{state:'on',attributes:{rgb_color:[0,0,255]}}}};
+  check(/0, 0, 255|#0000ff/.test(visibleLayer()) && visibleLayer()!==redBackground,'Issue #5: manual color update creates mixed gradient');
+  check(shortcuts.every((button,i)=>button===liveRoom.querySelectorAll('.shortcuts button')[i]),'Issue #5: color changes do not rebuild scene shortcuts');
+  liveRoom.hass = twoScenes;
+  check(/17, 34, 51|#112233/.test(visibleLayer()),'Issue #5: active room scene restores intended gradient');
+  liveRoom.remove();
   // Background opacity affects the two-layer group, never the controls.
   const opacityConfig = {entity:'light.example',palette_entity:'sensor.palette'};
   const defaultRoom = mount('hue-room-card',opacityConfig);

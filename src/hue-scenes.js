@@ -1,4 +1,4 @@
-import { normalize, FALLBACK_COLORS } from './hue-colors.js';
+import { normalize, FALLBACK_COLORS, liveLightColors } from './hue-colors.js';
 
 const ISO_TIMESTAMP = /^\d{4}-\d\d-\d\dT/;
 const domainCache = new WeakMap();
@@ -202,6 +202,28 @@ export function activeSceneId(states, sceneIds) {
   });
   if (active.length <= 1) return active[0] ?? null;
   return rankByActivation(states, active)[0] ?? active[0];
+}
+
+/** Prefer a confirmed room scene, then current light colors, even if a
+ * historical scene was dynamic. Only use an old palette when no live RGB
+ * is available and the last scene's playback status is unknown. */
+export function roomBackgroundColors(states, entity, sceneIds, config = {}, recentIds) {
+  const active = activeSceneId(states, sceneIds);
+  if (config.scene_colors === 'neutral') {
+    return active || (recentIds ?? rankByActivation(states, sceneIds)).length ? FALLBACK_COLORS : null;
+  }
+  if (active) {
+    const colors = sceneColors(states, active, config);
+    if (colors !== FALLBACK_COLORS) return colors;
+  }
+  const live = liveLightColors(states, entity);
+  if (live) return live;
+  if (active) return FALLBACK_COLORS;
+  const recent = (recentIds ?? rankByActivation(states, sceneIds))[0];
+  if (recent && scenePlayback(states, recent).active === 'unknown') {
+    return sceneColors(states, recent, config);
+  }
+  return null;
 }
 
 /** A requested playback mode that cannot be honored without guessing. */

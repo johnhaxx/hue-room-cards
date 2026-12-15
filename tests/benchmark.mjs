@@ -3,13 +3,18 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 const directory = process.argv[2] || '.';
 const load = name => import(pathToFileURL(resolve(directory,'src',name)).href);
-const {sceneIdsForRoom, rankByActivation, sceneColors} = await load('hue-scenes.js');
+const {sceneIdsForRoom, rankByActivation, sceneColors, roomBackgroundColors} = await load('hue-scenes.js');
 const {environmentReadings} = await load('environment.js');
 const states = {}, entities = {}, rooms = [], palettes = {};
 for (let i=0;i<30;i++) {
   const id='light.room_'+i, area='room_'+i;
   rooms.push(id);
-  states[id]={state:'on',attributes:{friendly_name:'Room '+i,brightness:128}};
+  states[id]={state:'on',attributes:{friendly_name:'Room '+i,brightness:128,entity_id:[]}};
+  for (let j=0;j<8;j++) {
+    const bulb=id+'_bulb_'+j;
+    states[id].attributes.entity_id.push(bulb);
+    states[bulb]={state:'on',attributes:{rgb_color:[255,44+j,0]}};
+  }
   entities[id]={area_id:area,config_entry_id:'bridge_'+(i%2)};
   for (let j=0;j<20;j++) {
     const scene='scene.room_'+i+'_'+j;
@@ -37,6 +42,7 @@ for(let n=0;n<110;n++) {
   for (const entity of rooms) {
     const ids=sceneIdsForRoom(snapshot,entity,{},entities,{});
     rankByActivation(snapshot,ids);
+    roomBackgroundColors(snapshot,entity,ids);
     environmentReadings({states:snapshot,entities,devices:null},{entity,environment_mode:'auto'});
     for(const id of ids) sceneColors(snapshot,id);
     count+=ids.length;
