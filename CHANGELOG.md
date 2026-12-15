@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Optional automatic individual light discovery in hue-light-scroll using the room light group. Manual card lists remain supported.
+
 ### Fixed
 - Room card backgrounds follow actual light colors after zone scene activation or manual color changes, while preserving confirmed active room scene palettes (#5).
 

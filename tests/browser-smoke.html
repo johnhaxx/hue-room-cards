@@ -61,6 +61,40 @@ try {
   const scroll = mount('hue-light-scroll',{cards:[{type:'light',entity:'light.example'}]});
   await new Promise(resolve=>requestAnimationFrame(resolve));
   check(scroll.querySelector('[role=region]') !== null,'Light scroll renders');
+  const auto = mount('hue-light-scroll',{room:'light.example'});
+  const member = (modes, state='on') => ({state,attributes:{supported_color_modes:modes}});
+  const autoStates = {...hass.states,
+    'light.example':{state:'on',attributes:{entity_id:['light.b','light.a','light.nested','light.example','switch.x','light.missing']}},
+    'light.a':member(['xy']), 'light.b':member(['onoff'],'unavailable'),
+    'light.nested':{state:'on',attributes:{entity_id:['light.example','light.a','light.c']}},
+    'light.c':member(['color_temp'],'off')};
+  const autoConfigs = [];
+  window.loadCardHelpers = async () => ({createCardElement: config => {
+    autoConfigs.push(config); return document.createElement('ha-card');
+  }});
+  auto.hass = {...hass,states:autoStates};
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(autoConfigs.map(c=>c.entity).join(',')==='light.a,light.b,light.c','Auto lights discover nested members, deduplicate and skip groups/missing lights');
+  check(autoConfigs[0].features[0].type==='light-brightness' && !autoConfigs[1].features && autoConfigs[2].features[0].type==='light-brightness','Auto lights distinguish dimmable from on/off lights');
+  const beforeAuto = auto.querySelectorAll('ha-card')[0];
+  auto.hass = {...hass,states:{...autoStates,'light.example':{state:'unavailable',attributes:{}},'light.nested':{state:'unavailable',attributes:{}},'light.a':{state:'unavailable',attributes:{}}}};
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(auto.querySelectorAll('ha-card')[0]===beforeAuto && autoConfigs.length===3,'Auto lights retain known membership and capabilities during outages');
+  auto.hass = {...hass,states:{...autoStates,'light.a':member(['xy'],'off')}};
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(auto.querySelectorAll('ha-card')[0]===beforeAuto && autoConfigs.length===3,'Auto lights do not rebuild on power changes');
+  auto.hass = {...hass,states:{...autoStates,'light.example':{state:'on',attributes:{entity_id:['light.b']}}}};
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(auto.querySelectorAll('ha-card').length===1 && autoConfigs.at(-1).entity==='light.b','Auto lights update on membership change');
+  auto.setConfig({room:'light.example',cards:[{type:'tile',entity:'light.a'}]});
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(autoConfigs.at(-1).entity==='light.a','Explicit cards override discovery');
+  auto.setConfig({room:'light.example'});
+  auto.hass = {...hass,states:{'light.example':{state:'on',attributes:{entity_id:[]}}}};
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  check(auto.textContent.includes('No individual lights'),'Empty room cancels stale asynchronous build');
+  auto.remove();
+  window.loadCardHelpers = async () => ({createCardElement: () => document.createElement('ha-card')});
   const stale = {...hass, states:{...hass.states}};
   delete stale.states['light.example'];
   delete stale.states['sensor.temperature'];

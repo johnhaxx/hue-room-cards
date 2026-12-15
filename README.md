@@ -190,6 +190,16 @@ cards:
     entity: light.example_lamp
 ```
 
+For automatic discovery instead of an explicit card list:
+
+```yaml
+type: custom:hue-light-scroll
+room: light.example_room
+```
+
+The scroll grid discovers individual lights from the room's membership, including nested groups, and updates when members change. Dimmable lights get a brightness slider; on/off-only lights do not. Explicit nonempty `cards` lists override discovery (omit `cards` entirely to use auto mode). Automatic discovery requires a room group exposing member entity IDs; tiles are sorted by entity ID, and last known membership is retained during temporary unavailability.
+
+
 A compact, horizontally scrolling container for standard Home Assistant cards.
 
 Set `compact_lights: false` to preserve native light tile spacing.
