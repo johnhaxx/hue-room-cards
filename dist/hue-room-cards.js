@@ -423,6 +423,43 @@ var FALLBACK_COLORS = ["#8b8c98", "#484b62"];
 function normalize(text2) {
   return String(text2 != null ? text2 : "").trim().normalize("NFC").toLowerCase();
 }
+function liveRgb(light) {
+  var _a;
+  if ((light == null ? void 0 : light.state) !== "on") return null;
+  const { rgb_color: rgb, color_mode: mode } = (_a = light.attributes) != null ? _a : {};
+  if (["onoff", "brightness", "unknown"].includes(mode)) return null;
+  if (!Array.isArray(rgb) || rgb.length !== 3) return null;
+  const values = Array.from(rgb);
+  return values.every((value) => Number.isFinite(value) && value >= 0 && value <= 255) ? values.map(Math.round) : null;
+}
+var key = ([r, g, b]) => r * 65536 + g * 256 + b;
+var hex = (rgb) => "#" + key(rgb).toString(16).padStart(6, "0");
+var distance = (a, b) => a.reduce((sum, value, i) => sum + (value - b[i]) ** 2, 0);
+function liveLightColors(states, entity2) {
+  var _a;
+  const group = states == null ? void 0 : states[entity2];
+  if ((group == null ? void 0 : group.state) !== "on") return null;
+  const members = (_a = group.attributes) == null ? void 0 : _a.entity_id;
+  const colors = [];
+  if (Array.isArray(members)) {
+    for (const id of new Set(members)) {
+      if (typeof id !== "string" || !id.startsWith("light.") || id === entity2) continue;
+      const color = liveRgb(states[id]);
+      if (color) colors.push(color);
+    }
+  }
+  if (!colors.length) {
+    const color = liveRgb(group);
+    return color ? [hex(color), hex(color)] : null;
+  }
+  const first = colors.reduce((a2, b2) => key(a2) < key(b2) ? a2 : b2);
+  const farthest = (from) => colors.reduce((a2, b2) => {
+    const da = distance(from, a2), db = distance(from, b2);
+    return db > da || db === da && key(b2) < key(a2) ? b2 : a2;
+  });
+  const a = farthest(first), b = farthest(a);
+  return [hex(a), hex(b)].sort();
+}
 
 // src/drag-slider.js
 var KEY_COMMIT_DELAY_MS = 300;
@@ -533,10 +570,10 @@ function groupIndex(states) {
       ["scene", index.scenes, "group_name"]
     ]) {
       for (const id of idsInDomain(states, domain)) {
-        const key = normalize((_b = (_a = states[id]) == null ? void 0 : _a.attributes) == null ? void 0 : _b[attribute]);
-        if (!key) continue;
-        if (!target.has(key)) target.set(key, []);
-        target.get(key).push(id);
+        const key2 = normalize((_b = (_a = states[id]) == null ? void 0 : _a.attributes) == null ? void 0 : _b[attribute]);
+        if (!key2) continue;
+        if (!target.has(key2)) target.set(key2, []);
+        target.get(key2).push(id);
       }
     }
     groupCache.set(states, index);
@@ -595,7 +632,7 @@ function hueGroupScenes(states, candidates, entities, devices) {
   if (!scenes.length) return [];
   if (scenes.length > 1) {
     const entries = scenes.map((id) => configEntries(entities == null ? void 0 : entities[id], devices));
-    if (!entries[0].some((key) => entries.every((ids) => ids.includes(key)))) return [];
+    if (!entries[0].some((key2) => entries.every((ids) => ids.includes(key2)))) return [];
   }
   const types = new Set(scenes.map((id) => attributesOf(states, id).group_type).filter(Boolean));
   return types.size > 1 ? [] : scenes;
@@ -691,6 +728,24 @@ function activeSceneId(states, sceneIds) {
   if (active.length <= 1) return (_a = active[0]) != null ? _a : null;
   return (_b = rankByActivation(states, active)[0]) != null ? _b : active[0];
 }
+function roomBackgroundColors(states, entity2, sceneIds, config = {}, recentIds) {
+  const active = activeSceneId(states, sceneIds);
+  if (config.scene_colors === "neutral") {
+    return active || (recentIds != null ? recentIds : rankByActivation(states, sceneIds)).length ? FALLBACK_COLORS : null;
+  }
+  if (active) {
+    const colors = sceneColors(states, active, config);
+    if (colors !== FALLBACK_COLORS) return colors;
+  }
+  const live = liveLightColors(states, entity2);
+  if (live) return live;
+  if (active) return FALLBACK_COLORS;
+  const recent = (recentIds != null ? recentIds : rankByActivation(states, sceneIds))[0];
+  if (recent && scenePlayback(states, recent).active === "unknown") {
+    return sceneColors(states, recent, config);
+  }
+  return null;
+}
 var PlaybackUnavailableError = class extends Error {
   constructor(message) {
     super(message);
@@ -731,15 +786,15 @@ function requireEntity(id, domain) {
   }
   return id;
 }
-function entityList(value, key, domain) {
-  if (!Array.isArray(value)) throw new Error(key + " must be an array");
+function entityList(value, key2, domain) {
+  if (!Array.isArray(value)) throw new Error(key2 + " must be an array");
   return [...new Set(value.map((id) => requireEntity(id, domain)))];
 }
 var TEXT_KEYS = ["name", "icon", "path", "dashboard", "hue_group", "area", "color_from", "color_to"];
-function textOption(value, key) {
+function textOption(value, key2) {
   if (typeof value === "string") return value;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  throw new Error(key + " must be text");
+  throw new Error(key2 + " must be text");
 }
 function scenePalettes(value) {
   if (typeof value !== "object" || Array.isArray(value)) {
@@ -755,7 +810,7 @@ function normalizeConfig(config, kind) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
   if (!config || typeof config !== "object") throw new Error("Card configuration is required");
   const result = { ...config };
-  for (const key of [
+  for (const key2 of [
     "room",
     "palette_entity",
     "temperature_entity",
@@ -774,10 +829,10 @@ function normalizeConfig(config, kind) {
     "scene_colors",
     "activation_mode"
   ]) {
-    if (result[key] == null || result[key] === "") delete result[key];
+    if (result[key2] == null || result[key2] === "") delete result[key2];
   }
-  for (const key of TEXT_KEYS) {
-    if (result[key] !== void 0) result[key] = textOption(result[key], key);
+  for (const key2 of TEXT_KEYS) {
+    if (result[key2] !== void 0) result[key2] = textOption(result[key2], key2);
   }
   if (result.scene_palettes == null) delete result.scene_palettes;
   else result.scene_palettes = scenePalettes(result.scene_palettes);
@@ -1251,7 +1306,7 @@ var HueRoomCard = class extends HTMLElement {
   }
   /** Brings the card in line with the current Home Assistant state. */
   _update() {
-    var _a, _b, _c, _d;
+    var _a, _b, _c;
     const { entity: entity2, detail } = this._config;
     const states = this._hass.states;
     const light = states[entity2];
@@ -1275,13 +1330,12 @@ var HueRoomCard = class extends HTMLElement {
       const sceneIds = sceneIdsForRoom(states, entity2, this._config, this._hass.entities, this._hass.devices);
       const recentIds = rankByActivation(states, sceneIds);
       this._showShortcuts(chooseShortcuts(sceneIds, recentIds, this._config.shortcuts));
-      const lastSceneId = (_c = activeSceneId(states, sceneIds)) != null ? _c : recentIds[0];
-      if (primaryOn) this._showLitBackground(light, lastSceneId);
+      if (primaryOn) this._showLitBackground(light, sceneIds, recentIds);
       else this._showBackground(on ? BG_NO_SCENE : BG_OFF);
     }
     this._updateVolume();
     this._updateReadings();
-    if (this._dragging || this._isPending(((_d = this._pending) == null ? void 0 : _d.kind) === "brightness" ? primaryOn : on, brightnessPct(light))) return;
+    if (this._dragging || this._isPending(((_c = this._pending) == null ? void 0 : _c.kind) === "brightness" ? primaryOn : on, brightnessPct(light))) return;
     this._els.power.dataset.on = String(on);
     this._els.power.setAttribute("aria-pressed", String(on));
     this._showLevel(brightnessPct(light), !primaryOn);
@@ -1291,9 +1345,9 @@ var HueRoomCard = class extends HTMLElement {
     const el = this.querySelector(".room-readings");
     const readings = environmentReadings(this._hass, this._config);
     const locale = (_a = this._hass.locale) == null ? void 0 : _a.language;
-    const key = JSON.stringify([readings, locale]);
-    if (key === this._readingsKey) return;
-    this._readingsKey = key;
+    const key2 = JSON.stringify([readings, locale]);
+    if (key2 === this._readingsKey) return;
+    this._readingsKey = key2;
     el.hidden = !readings.length;
     el.replaceChildren();
     for (const reading of readings) {
@@ -1318,10 +1372,10 @@ var HueRoomCard = class extends HTMLElement {
     return (_c = (_b = (_a = this._hass.states[this._config.entity]) == null ? void 0 : _a.attributes) == null ? void 0 : _b.friendly_name) != null ? _c : "";
   }
   // ---- background ----------------------------------------------------------------
-  _showLitBackground(light, lastSceneId) {
+  _showLitBackground(light, sceneIds, recentIds) {
     var _a, _b;
-    if (!lastSceneId) return this._showBackground(BG_NO_SCENE);
-    const colors = sceneColors(this._hass.states, lastSceneId, this._config);
+    const colors = roomBackgroundColors(this._hass.states, this._config.entity, sceneIds, this._config, recentIds);
+    if (!colors) return this._showBackground(BG_NO_SCENE);
     const opacity = colors === FALLBACK_COLORS ? this._config.background_opacity : this._config.scene_color_opacity;
     this._showBackground(sceneBackground(colors, (_b = (_a = light.attributes) == null ? void 0 : _a.brightness) != null ? _b : 255), opacity);
   }
@@ -1345,14 +1399,14 @@ var HueRoomCard = class extends HTMLElement {
   // ---- scene shortcuts -----------------------------------------------------------
   _showShortcuts(sceneIds) {
     const states = this._hass.states;
-    const key = JSON.stringify(sceneIds.map((id) => [
+    const key2 = JSON.stringify(sceneIds.map((id) => [
       id,
       sceneDisplayName(states, id, this._lightName()),
       Boolean(states[id] && states[id].state !== "unavailable"),
       ...sceneColors(states, id, this._config)
     ]));
-    if (key === this._shortcutIds) return;
-    this._shortcutIds = key;
+    if (key2 === this._shortcutIds) return;
+    this._shortcutIds = key2;
     this._els.shortcuts.replaceChildren(...sceneIds.map((id) => this._shortcutButton(id)));
   }
   _shortcutButton(sceneId) {
@@ -1969,9 +2023,9 @@ var HueSceneGrid = class extends HTMLElement {
     const roomName = (_c = (_b = (_a = states[room]) == null ? void 0 : _a.attributes) == null ? void 0 : _b.friendly_name) != null ? _c : "";
     const label = (id) => sceneDisplayName(states, id, roomName);
     const sceneIds = [...sceneIdsForRoom(states, room, this._config, this._hass.entities, this._hass.devices)].sort((a, b) => label(a).localeCompare(label(b)));
-    const key = JSON.stringify([roomName, sceneIds]);
-    if (key !== this._sceneIds) {
-      this._sceneIds = key;
+    const key2 = JSON.stringify([roomName, sceneIds]);
+    if (key2 !== this._sceneIds) {
+      this._sceneIds = key2;
       this._tiles = sceneIds.map((entity2) => {
         const tile = document.createElement("hue-scene-card");
         tile.setConfig({ ...this._config, entity: entity2, room, roomName });

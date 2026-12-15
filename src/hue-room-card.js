@@ -1,6 +1,6 @@
 /**
  * <hue-room-card> - one room: power switch, brightness slider, scene shortcuts.
- * The background takes the colors of the scene that was used last.
+ * The background follows an active room scene or the current light colors.
  *
  * Config:
  *   entity         (required) the room's light, e.g. light.example_room
@@ -25,7 +25,7 @@
 import { ROOM_CARD_CSS } from './hue-room-styles.js';
 import { FALLBACK_COLORS } from './hue-colors.js';
 import { bindDragSlider } from './drag-slider.js';
-import { activeSceneId, chooseShortcuts, rankByActivation, recallScene, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
+import { chooseShortcuts, rankByActivation, recallScene, roomBackgroundColors, sceneColors, sceneDisplayName, sceneIdsForRoom } from './hue-scenes.js';
 import { reportActivationError } from './notify.js';
 
 import { normalizeConfig } from './config.js';
@@ -240,9 +240,7 @@ class HueRoomCard extends HTMLElement {
       const sceneIds = sceneIdsForRoom(states, entity, this._config, this._hass.entities, this._hass.devices);
       const recentIds = rankByActivation(states, sceneIds);
       this._showShortcuts(chooseShortcuts(sceneIds, recentIds, this._config.shortcuts));
-      // The companion knows which scene is live; otherwise use the last activated one.
-      const lastSceneId = activeSceneId(states, sceneIds) ?? recentIds[0];
-      if (primaryOn) this._showLitBackground(light, lastSceneId);
+      if (primaryOn) this._showLitBackground(light, sceneIds, recentIds);
       else this._showBackground(on ? BG_NO_SCENE : BG_OFF);
     }
 
@@ -288,9 +286,9 @@ class HueRoomCard extends HTMLElement {
 
   // ---- background ----------------------------------------------------------------
 
-  _showLitBackground(light, lastSceneId) {
-    if (!lastSceneId) return this._showBackground(BG_NO_SCENE);
-    const colors = sceneColors(this._hass.states, lastSceneId, this._config);
+  _showLitBackground(light, sceneIds, recentIds) {
+    const colors = roomBackgroundColors(this._hass.states, this._config.entity, sceneIds, this._config, recentIds);
+    if (!colors) return this._showBackground(BG_NO_SCENE);
     // Explicit neutral mode and missing palettes return the shared fallback.
     const opacity = colors === FALLBACK_COLORS
       ? this._config.background_opacity : this._config.scene_color_opacity;

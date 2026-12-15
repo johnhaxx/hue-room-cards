@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Room card backgrounds follow actual light colors after zone scene activation or manual color changes, while preserving confirmed active room scene palettes (#5).
+
+### Changed
+- Without confirmed scene playback status, live RGB colors take precedence over historical scene palettes (including manual palette overrides). Dynamic lights may therefore change the card gradient as their reported colors change; the companion preserves a stable gradient for confirmed active scenes.
+
 ## 0.1.0-beta.3
 
 ### Added
