@@ -1,4 +1,4 @@
-/* Hue Room Cards 0.1.0-beta.3 */
+/* Hue Room Cards 0.1.0-beta.4 */
 /*! SPDX-License-Identifier: Apache-2.0
 
                                  Apache License

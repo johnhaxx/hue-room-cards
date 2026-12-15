@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.4
 
 ### Added
 - Optional automatic individual light discovery in hue-light-scroll using the room light group. Manual card lists remain supported.
