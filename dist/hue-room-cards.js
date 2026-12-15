@@ -1,4 +1,4 @@
-/* Hue Room Cards 0.1.0-beta.3 */
+/* Hue Room Cards 0.1.0-beta.4 */
 /*! SPDX-License-Identifier: Apache-2.0
 
                                  Apache License
@@ -2066,26 +2066,78 @@ async function compactLightTile(card, config) {
   `;
   root.append(style);
 }
+function discoverLightCards(states, room, cache = /* @__PURE__ */ new Map()) {
+  var _a;
+  const seen = /* @__PURE__ */ new Set([room]);
+  const cards = [];
+  function attributes(id) {
+    var _a2, _b;
+    const light = states == null ? void 0 : states[id];
+    if (!light || ["unavailable", "unknown"].includes(light.state)) {
+      return (_a2 = cache.get(id)) != null ? _a2 : light == null ? void 0 : light.attributes;
+    }
+    const attrs = (_b = light.attributes) != null ? _b : {};
+    cache.set(id, attrs);
+    return attrs;
+  }
+  function visit(id) {
+    if (typeof id !== "string" || !/^light\.[a-z0-9_]+$/.test(id) || seen.has(id)) return;
+    seen.add(id);
+    const attrs = attributes(id);
+    if (!attrs) return;
+    if (Array.isArray(attrs.entity_id)) {
+      attrs.entity_id.forEach(visit);
+      return;
+    }
+    if (attrs.is_hue_group === true) return;
+    const modes = attrs.supported_color_modes;
+    const dimmable = Array.isArray(modes) && modes.some((mode) => !["onoff", "unknown"].includes(mode));
+    const config = { type: "tile", entity: id };
+    if (dimmable) config.features = [{ type: "light-brightness" }];
+    cards.push(config);
+  }
+  const members = (_a = attributes(room)) == null ? void 0 : _a.entity_id;
+  if (Array.isArray(members)) members.forEach(visit);
+  return cards.sort((a, b) => a.entity.localeCompare(b.entity));
+}
 var HueLightScroll = class extends HTMLElement {
   setConfig(config) {
-    var _a, _b;
-    if (!Array.isArray(config == null ? void 0 : config.cards) || !config.cards.length) {
-      throw new Error("hue-light-scroll requires a nonempty cards array");
+    const manual = Array.isArray(config == null ? void 0 : config.cards) && config.cards.length > 0;
+    if (!manual && ((config == null ? void 0 : config.cards) !== void 0 || typeof (config == null ? void 0 : config.room) !== "string" || !/^light\.[a-z0-9_]+$/.test(config.room))) {
+      throw new Error("hue-light-scroll requires a nonempty cards array or a room light entity");
     }
-    this.config = { ...config, cards: [...config.cards] };
-    (_a = this._scroll) == null ? void 0 : _a.disconnect();
+    this.config = { ...config, ...manual ? { cards: [...config.cards] } : {} };
+    this._key = null;
+    this._memberCache = /* @__PURE__ */ new Map();
+    this._sync();
+  }
+  _sync() {
+    var _a, _b, _c, _d, _e, _f;
+    if (!this.config) return;
+    const cards = (_b = this.config.cards) != null ? _b : discoverLightCards((_a = this._hass) == null ? void 0 : _a.states, this.config.room, this._memberCache);
+    const key2 = JSON.stringify(cards);
+    if (key2 === this._key) return;
+    this._key = key2;
+    (_c = this._scroll) == null ? void 0 : _c.disconnect();
     this._scroll = null;
     this._childrenCards = [];
     this.replaceChildren();
-    const generation = this._generation = ((_b = this._generation) != null ? _b : 0) + 1;
-    this._build(generation).catch((error) => {
+    const generation = this._generation = ((_d = this._generation) != null ? _d : 0) + 1;
+    if (!cards.length) {
+      if (!((_f = (_e = this._hass) == null ? void 0 : _e.states) == null ? void 0 : _f[this.config.room])) return;
+      const message = document.createElement("ha-card");
+      message.textContent = "No individual lights found in this room.";
+      this.replaceChildren(message);
+      return;
+    }
+    this._build(generation, cards).catch((error) => {
       if (generation !== this._generation) return;
       const message = document.createElement("ha-card");
       message.textContent = "Could not create light cards: " + error.message;
       this.replaceChildren(message);
     });
   }
-  async _build(generation) {
+  async _build(generation, cards) {
     const helpers2 = await window.loadCardHelpers();
     if (generation !== this._generation) return;
     this._scroll = createScrollGrid({
@@ -2095,7 +2147,7 @@ var HueLightScroll = class extends HTMLElement {
       gap: 8
     });
     const { grid, wrap } = this._scroll;
-    this._childrenCards = this.config.cards.map((config) => helpers2.createCardElement(config));
+    this._childrenCards = cards.map((config) => helpers2.createCardElement(config));
     for (const card of this._childrenCards) {
       card.style.scrollSnapAlign = "start";
       card.style.minWidth = "0";
@@ -2105,7 +2157,7 @@ var HueLightScroll = class extends HTMLElement {
     this.replaceChildren(wrap);
     if (this.config.compact_lights !== false) {
       this._childrenCards.forEach((card, index) => {
-        compactLightTile(card, this.config.cards[index]).catch(() => {
+        compactLightTile(card, cards[index]).catch(() => {
         });
       });
     }
@@ -2120,9 +2172,10 @@ var HueLightScroll = class extends HTMLElement {
     (_a = this._scroll) == null ? void 0 : _a.disconnect();
   }
   set hass(hass) {
-    var _a;
+    var _a, _b;
     this._hass = hass;
-    for (const card of (_a = this._childrenCards) != null ? _a : []) card.hass = hass;
+    if (!((_a = this.config) == null ? void 0 : _a.cards)) this._sync();
+    for (const card of (_b = this._childrenCards) != null ? _b : []) card.hass = hass;
   }
   getCardSize() {
     return 4;
